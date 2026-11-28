@@ -1,0 +1,168 @@
+  [hidden] { display: none !important; } /* bullframe doesn't enforce this; the page toggles hidden a lot */
+  body { background: var(--bf-color-bg); padding: 1rem; }
+  .app-card {
+    width: 660px;
+    max-width: calc(100% - 2rem);
+    margin: 2rem auto;
+    padding: 2rem;
+    box-sizing: border-box;
+    background: var(--bf-color-surface);
+    border: 1px solid var(--bf-color-border);
+    border-radius: .75rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+  }
+  .app-card .step:first-child { margin-top: 0; }
+  .step { margin-top: 1.5rem; }
+  .battle-list { margin-top: .75rem; }
+  .list-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .list-head h3 { margin: 0; }
+  .refresh-btn { margin: 0; padding: .4rem; line-height: 0; background: none; border: 1px solid var(--bf-color-border); border-radius: .5rem; color: inherit; cursor: pointer; }
+  .refresh-btn svg { width: 2rem; height: 2rem; }
+  .refresh-btn:disabled { opacity: .4; cursor: default; }
+  .refresh-btn:not(:disabled):hover { border-color: var(--bf-color-primary); color: var(--bf-color-primary); }
+  .zip-card {
+    display: block;
+    overflow: hidden;
+    padding: 0;
+    color: inherit;
+    text-decoration: none;
+    border: 1px solid var(--bf-color-border);
+    border-radius: .75rem;
+    background: var(--bf-color-surface);
+  }
+  .zip-card:hover, .zip-card:focus-visible { border-color: var(--bf-color-primary); }
+  .zip-banner {
+    padding: .75rem 1.5rem;
+    font-family: var(--bf-font-monospace, monospace);
+    font-size: 1.6rem;
+    font-weight: bold;
+    color: var(--bf-color-on-primary);
+    background: var(--bf-color-primary);
+    word-break: break-all;
+  }
+  .zip-body { display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: center; padding: 2rem; }
+  .zip-card:not([href]) { opacity: .5; pointer-events: none; }
+  .zip-card .zip-icon { width: 4.8rem; height: 4.8rem; color: var(--bf-color-primary); }
+  .zip-card .zip-files { margin: 0; padding: 0; list-style: none; font-size: 2rem; }
+  .zip-card .zip-files li { font-family: var(--bf-font-monospace, monospace); }
+  @keyframes battle-pop {
+    0%   { opacity: 0; transform: translateX(-40%); }
+    60%  { opacity: 1; transform: translateX(4px); }    /* gentle overshoot */
+    80%  { transform: translateX(-1.5px); }              /* springs back */
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  .battle-list .battle-enter { animation: battle-pop .8s cubic-bezier(.25, .8, .35, 1) both; }
+  @media (prefers-reduced-motion: reduce) {
+    .battle-list .battle-enter { animation: none; }
+  }
+  .ext-icon { width: 1.4rem; height: 1.4rem; margin-left: .4rem; vertical-align: -.2rem; }
+  .fmt-icon {
+    display: inline-block;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin-right: .4rem;
+    vertical-align: -.4rem;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+    display: block;
+    padding: 1.2rem 1.5rem;
+    color: inherit;
+    text-decoration: none;
+    border-bottom: 1px solid var(--bf-color-border);
+  }
+  .nowrap { white-space: nowrap; } /* keep each icon with its label */
+  /* BotB's sprite sheet: 16px icons at fixed offsets. */
+  .sub-icon {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: .4rem;
+    vertical-align: -3px;
+    background-image: url("https://battleofthebits.com/styles/spriteshit/1790316470.png");
+    background-repeat: no-repeat;
+  }
+  .sub-2hb { background-position: 0 0; }
+  .sub-4hb { background-position: -17px 0; }
+  .sub-ohb { background-position: -85px 0; }
+  .sub-xhb { background-position: -187px 0; }
+  /* Shared by the URL slot and the battle buttons so they look identical. */
+  .slot {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 .5rem;
+    padding: .6rem .8rem;
+    font: inherit;
+    font-size: 2.8rem; /* 28px: bullframe sets the root to 62.5%, so 1rem = 10px */
+    line-height: 1.25;
+    text-align: left;
+    color: inherit;
+    background: var(--bf-color-surface);
+    border: 1px solid var(--bf-color-border);
+    border-radius: .5rem;
+    cursor: pointer;
+  }
+  input.slot { cursor: text; }
+  input.slot:focus { outline: 2px solid var(--bf-color-focus-ring); outline-offset: 0; }
+  /* The paste slot is a fallback, so its label is faded. Typed text stays full strength. */
+  #urlButton { color: var(--bf-color-text-muted); }
+  #url::placeholder { color: var(--bf-color-text-muted); opacity: 1; }
+  #url { color: inherit; }
+  .battle-btn { display: flex; align-items: center; gap: 1.2rem; }
+  .battle-btn .thumb { width: 6rem; height: 6rem; flex: none; object-fit: cover; border-radius: .4rem; }
+  .battle-btn .meta { display: block; min-width: 0; }
+  .battle-btn .battle-title { display: block; overflow-wrap: anywhere; }
+  .battle-list small { display: block; color: var(--bf-color-text-muted); font-size: 1.4rem; margin-top: .25rem; }
+  .muted { color: var(--bf-color-text-muted); font-size: 1.4rem; }
+  .error { color: var(--bf-color-danger); }
+  .unavailable { opacity: .5; cursor: not-allowed; }
+  code { word-break: break-all; }
+
+/* Selected mode: the chosen battle is the header; everything else steps aside. */
+#selectedSlot { margin-bottom: .75rem; }
+.selected-wrap { position: relative; }
+.selected-btn { margin: 0; pointer-events: none; }
+.close-btn {
+  position: absolute;
+  top: .6rem;
+  right: .6rem;
+  width: 3.2rem;
+  height: 3.2rem;
+  padding: .4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  color: inherit;
+  background: var(--bf-color-surface);
+  border: 1px solid var(--bf-color-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.close-btn svg { width: 1.6rem; height: 1.6rem; }
+.close-btn:hover { border-color: var(--bf-color-primary); color: var(--bf-color-primary); }
+body.battle-selected #urlSlot,
+body.battle-selected .list-head,
+body.battle-selected #battleList,
+body.battle-selected #status { display: none; }
+
+/* Credits tag, bottom centre. */
+.credits {
+  position: fixed;
+  bottom: .75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2rem);
+  padding: .4rem 1rem;
+  font-size: 1.2rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--bf-color-text-muted);
+  background: var(--bf-color-surface);
+  border: 1px solid var(--bf-color-border);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+.credits a { color: inherit; }
