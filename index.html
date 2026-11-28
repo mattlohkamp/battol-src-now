@@ -11,6 +11,7 @@
 <script>if (new URLSearchParams(location.search).has("battle-id")) document.body.classList.add("battle-selected");</script>
 <main class="app-card">
   <div id="selectedSlot"></div>
+  <ol id="legs" class="legs" aria-label="Rounds"></ol>
 
 <div class="step">
   <div class="list-head">
@@ -40,26 +41,28 @@
 </div>
 
 <div class="step" id="step2" hidden>
-  <a id="zipCard" class="zip-card" aria-label="Download project zip">
-    <div id="zipName" class="zip-banner"></div>
-    <div class="zip-body">
-    <svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#zip"/></svg>
-    <ul class="zip-files">
-      <li>project.dnm</li>
-      <li>README.txt</li>
-    </ul>
-    </div>
-  </a>
+  <div class="zip-box">
+    <a id="zipCard" class="zip-card" aria-label="Download project zip">
+      <div id="zipName" class="zip-banner"></div>
+      <div class="zip-body">
+        <svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#zip"/></svg>
+        <ul class="zip-files" id="zipFiles"></ul>
+      </div>
+    </a>
+    <div id="zipNote" class="zip-note"></div>
+  </div>
 </div>
 
 <div class="step" id="step3" hidden>
-  <a id="bitpackCard" class="zip-card" aria-label="Download bitpack">
-    <div id="bitpackTitle" class="zip-banner">Download bitpack</div>
-    <div class="zip-body">
-      <svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#file"/></svg>
-      <ul class="zip-files"><li id="bitpackName"></li></ul>
-    </div>
-  </a>
+  <div class="zip-box" id="bitpackBox">
+    <a id="bitpackCard" class="zip-card" aria-label="Download bitpack">
+      <div id="bitpackTitle" class="zip-banner">Download bitpack</div>
+      <div class="zip-body">
+        <svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#file"/></svg>
+        <ul class="zip-files"><li id="bitpackName"></li></ul>
+      </div>
+    </a>
+  </div>
   <p id="bitpackNote" class="muted"></p>
 </div>
 
@@ -73,6 +76,7 @@
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="mock-majors.js"></script>
 <script src="mock.js"></script>
 <script src="app.js"></script>
 </body>

@@ -19,10 +19,62 @@ const MOCK_BATTLES = (() => {
       url: `https://battleofthebits.com/arena/Battle/${id}`,
       start: new Date(start * 1000).toISOString().slice(0, 19).replace("T", " "),
       end: new Date(end * 1000).toISOString().slice(0, 19).replace("T", " "),
-      period_data: [{ type: "entry", start, end, bitpack, done }],
+      period_data: [{ type: "entry", start, end, tally: end + 24 * H, bitpack, done }],
     };
   };
+  // A major: weeks long, many formats, no bitpack.
+  const major = (id, title, host, formats) => ({
+    ...battle(id, title, host, formats, "entry", 14 * 24, now - 48 * H, undefined, false),
+    type: "0",
+    cover_art_url: art("OHB"),
+  });
+  // A major whose entries closed a day ago, with a week of voting left.
+  const votingMajor = {
+    ...major(90008, "Major Mock Ballot", "kleeder", ["vgm", "spc"]),
+    period: "vote",
+    period_data: [{ type: "entry", start: now - 15 * 24 * H, end: now - 24 * H, tally: now + 7 * 24 * H }],
+  };
+  // A major in legs: a finished bit period, one round done, one open, two still to come.
+  const D = 24 * H;
+  const leg = (type, name, formats, from, to) =>
+    ({ type, name, formats, start: now + from * D, end: now + to * D, tally: now + 30 * D,
+      bitpack: type === "bit" ? undefined : `mock leg ${formats[0]}.txt` });
+  const legged = {
+    ...major(90010, "Mock Smackdown of the Legs", "puke7", ["sample", "sunvox", "bytebeat", "buzz", "pd"]),
+    period_data: [
+      leg("bit", "Bit Period", ["sample"], -12, -9),
+      leg("entry", "SunVox", ["sunvox"], -9, -5),
+      leg("entry", "Bytebeat", ["bytebeat"], -2, 2),
+      leg("entry", "Buzz", ["buzz"], 3, 7),
+      leg("entry", false, ["pd", "sunvox", "bytebeat", "buzz", "sample", "nsf", "sid", "gameboy", "lsdj", "amigamod", "vgm", "spc"], 8, 12),
+    ],
+  };
+  // Real past majors (mock-majors.js) moved to look current: one round, picked at random on each
+  // page load, is open now. Rounds keep their spacing, so earlier ones are past and later ones
+  // still to come. Dates move by whole days where possible, which keeps their clock times.
+  const makeCurrent = b => {
+    const rounds = b.period_data;
+    const pick = rounds[Math.floor(Math.random() * rounds.length)];
+    const first = Math.ceil((now - pick.end + 1) / D); // whole-day shifts that leave it open
+    const last = Math.floor((now - pick.start) / D);
+    const shift = first <= last
+      ? D * (first + Math.floor(Math.random() * (last - first + 1)))
+      : now - Math.floor((pick.start + pick.end) / 2); // a round shorter than a day
+    const period_data = rounds.map(p => {
+      const moved = { ...p, start: p.start + shift, end: p.end + shift };
+      if (p.tally) moved.tally = p.tally + shift;
+      moved.done = moved.end <= now;
+      return moved;
+    });
+    return { ...b, period_data };
+  };
   return [
+    ...PAST_MAJORS.map(makeCurrent),
+    legged,
+    votingMajor,
+    // finished: entries and voting are both over
+    battle(90009, "Yesterday's News", "Lasertooth", ["sid"], "completed", 1, now - 72 * H, "XHB90009 yesterdays news.sid", true),
+    major(90007, "The Grand Mock Major", "puke7", ["nsf", "sid", "gameboy", "lsdj", "amigamod", "vgm", "html5", "spc", "adlib", "sunvox", "bytebeat", "midi"]),
     // open to entries now (1 hour window)
     battle(90001, "Pixel Ferry Crossing", "chillx-95", ["nsf"], "entry", 1, now - 0.5 * H, "XHB90001 pixel ferry crossing.it", false),
     // upcoming (2 hour window, starts in 2 hours, bitpack not released)
@@ -33,5 +85,7 @@ const MOCK_BATTLES = (() => {
     battle(90004, "Ambient Kitchen Sink", "kleeder", ["nsf"], "entry", 5, now - 1 * H, "XHB90004 ambient kitchen sink.it", false),
     // upcoming 1 hour battle
     battle(90005, "Brave Little Tuba", "mirageofher", ["nsf"], "warmup", 1, now + 6 * H, "XHB90005 brave little tuba.it", false),
+    // a format with no project template
+    battle(90006, "Handheld Lullaby", "Prestune", ["lsdj"], "entry", 2, now - 0.5 * H, "XHB90006 handheld lullaby.txt", false),
   ];
 })();

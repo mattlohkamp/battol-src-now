@@ -28,17 +28,15 @@
   .refresh-btn svg { width: 2rem; height: 2rem; }
   .refresh-btn:disabled { opacity: .4; cursor: default; }
   .refresh-btn:not(:disabled):hover { border-color: var(--bf-color-primary); color: var(--bf-color-primary); }
-  .zip-card {
-    display: block;
+  /* A download card: the link, plus any note under it, inside one border. */
+  .zip-box {
     overflow: hidden;
-    padding: 0;
-    color: inherit;
-    text-decoration: none;
     border: 1px solid var(--bf-color-border);
     border-radius: .75rem;
     background: var(--bf-color-surface);
   }
-  .zip-card:hover, .zip-card:focus-visible { border-color: var(--bf-color-primary); }
+  .zip-box:has(.zip-card:hover, .zip-card:focus-visible) { border-color: var(--bf-color-primary); }
+  .zip-card { display: block; color: inherit; text-decoration: none; }
   .zip-banner {
     padding: .75rem 1.5rem;
     font-family: var(--bf-font-monospace, monospace);
@@ -52,14 +50,22 @@
   .zip-card:not([href]) { opacity: .5; pointer-events: none; }
   .zip-card .zip-icon { width: 4.8rem; height: 4.8rem; color: var(--bf-color-primary); }
   .zip-card .zip-files { margin: 0; padding: 0; list-style: none; font-size: 2rem; }
-  .zip-card .zip-files li { font-family: var(--bf-font-monospace, monospace); }
+  .zip-card .zip-files li { display: inline; font-family: var(--bf-font-monospace, monospace); }
+  .zip-card .zip-files li:not(:last-child)::after { content: ", "; }
+  /* Lines up under the file list: body padding + icon + gap. */
+  .zip-note { margin-top: -1rem; padding: 0 2rem 1.5rem 8.3rem; font-size: 1.4rem; font-style: italic; color: var(--bf-color-text-muted); }
+  .zip-note:empty { display: none; }
+  .zip-note details { margin: 0; padding: 0; border: 0; }
+  .zip-note summary { margin: 0; font-weight: normal; word-break: normal; }
+  /* A short slide and fade, with no bounce: little of the screen changes per frame, which keeps it
+     smooth on displays fed over USB. */
   @keyframes battle-pop {
-    0%   { opacity: 0; transform: translateX(-40%); }
-    60%  { opacity: 1; transform: translateX(4px); }    /* gentle overshoot */
-    80%  { transform: translateX(-1.5px); }              /* springs back */
-    100% { opacity: 1; transform: translateX(0); }
+    from { opacity: 0; transform: translateX(-24px); }
+    to   { opacity: 1; transform: none; }
   }
-  .battle-list .battle-enter { animation: battle-pop .8s cubic-bezier(.25, .8, .35, 1) both; }
+  .battle-list .battle-enter { animation: battle-pop .35s ease-out both; }
+  /* Keeps the layout work of fitting one button's formats inside that button. */
+  .battle-list .battle-btn { contain: layout style; }
   @media (prefers-reduced-motion: reduce) {
     .battle-list .battle-enter { animation: none; }
   }
@@ -95,6 +101,26 @@
   .sub-4hb { background-position: -17px 0; }
   .sub-ohb { background-position: -85px 0; }
   .sub-xhb { background-position: -187px 0; }
+  .sub-major { background-position: -153px -974px; }
+  /* Period word on the details line. */
+  .state-entry, .state-upcoming, .state-vote { font-weight: bold; }
+  .state-entry { color: #15803d; } /* open now */
+  .state-upcoming { color: #0891b2; }
+  .state-vote { color: var(--bf-color-text); }
+  .state-completed::before { content: "\2713\00a0"; } /* checkmark */
+  /* Details line under a battle title; fitFormats() in app.js trims the format list to fit. */
+  .battle-btn small.details { white-space: nowrap; overflow: hidden; }
+  .battle-btn small.details.wraps { white-space: normal; }
+  .battle-btn small.details.expanded { white-space: normal; overflow: visible; }
+  .expanded .fmt ~ .fmt { margin-left: .4rem; } /* the space between them adds the rest */
+  /* The header selector must outrank the .expanded rule above, or the fit is never detected. */
+  .battle-btn small.details.expanded.measuring,
+  .leg-title.details.expanded.measuring { white-space: nowrap; overflow: hidden; }
+  .expanded.stacked .formats { display: block; }
+  .expanded.stacked .fmt-sep { display: none; }
+  .fmt { white-space: nowrap; }
+  .fmt ~ .fmt, .fmt ~ .fmt-more:not([hidden]) { margin-left: .8rem; }
+  .fmt[hidden]:first-child ~ .fmt-more { margin-left: 0; } /* nothing shown before it */
   /* Shared by the URL slot and the battle buttons so they look identical. */
   .slot {
     display: block;
@@ -157,6 +183,26 @@ body.battle-selected #urlSlot,
 body.battle-selected .list-head,
 body.battle-selected #battleList,
 body.battle-selected #status { display: none; }
+
+/* Rounds of a multi-leg battle, under the selected header. */
+.legs { margin: 0; padding: 0; list-style: none; }
+.legs:not(:empty) { margin: 1rem 0 1.5rem; }
+.leg { margin: 0 0 .5rem; border: 1px solid var(--bf-color-border); border-radius: .5rem; }
+.leg details { margin: 0; padding: 0; border: 0; }
+/* :first-of-type outranks bullframe, which otherwise makes the summary a list item and undoes the flex row. */
+.leg > details > summary:first-of-type { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.2rem; margin: 0; padding: .6rem 1rem .6rem 3rem; font-weight: normal; word-break: normal; list-style: none; cursor: pointer; }
+.leg > details > summary::-webkit-details-marker { display: none; }
+.leg > details > summary::before { content: "\25B8"; position: absolute; top: 50%; translate: 0 -50%; left: 1rem; font-size: 1.8rem; color: var(--bf-color-text-muted); }
+.leg > details[open] > summary::before { content: "\25BE"; }
+.leg-body { padding: .5rem 1rem 1rem; }
+.leg-body > * + * { margin-top: 1rem; }
+.leg-body p { margin-bottom: 0; }
+.leg-current { border-color: #15803d; box-shadow: inset .4rem 0 0 #15803d; }
+.leg-past .leg-name { color: var(--bf-color-text-muted); }
+/* Name and formats on the left, the time at the right; on a narrow screen the time drops below. */
+.leg-title { flex: 1 1 15rem; min-width: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+.leg-name { margin-right: .4rem; font-size: 1.8rem; }
+.leg small { display: block; margin-left: auto; text-align: right; color: var(--bf-color-text-muted); font-size: 1.4rem; }
 
 /* Credits tag, bottom centre. */
 .credits {
@@ -265,6 +311,8 @@ body.battle-selected #status { display: none; }
   border-radius: .75rem;
   box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
 }
+/* bullframe gives every dialog display: block, which also shows closed ones. */
+.paste-dialog:not([open]) { display: none; }
 .paste-dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .paste-body { padding: 2rem; }
 .paste-dialog .url-input {

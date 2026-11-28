@@ -3,7 +3,7 @@ const APICurrentBattlesURL = "https://battleofthebits.com/api/v1/battle/current"
 const BITPACK_URL = (id, filename) =>
   `https://battleofthebits.com/player/BitPackDonload/${id}/${encodeURIComponent(filename).replace(/%20/g, "+")}`;
 // Icons come from BotB itself: per-format PNGs, and a sprite sheet for the battle subtypes.
-const SUBTYPE_ICON_CLASS = { OHB: "sub-ohb", "2HB": "sub-2hb", "4HB": "sub-4hb", XHB: "sub-xhb" };
+const SUBTYPE_ICON_CLASS = { Major: "sub-major", OHB: "sub-ohb", "2HB": "sub-2hb", "4HB": "sub-4hb", XHB: "sub-xhb" };
 const subtypeIconHTML = subtype =>
   `<span class="sub-icon ${SUBTYPE_ICON_CLASS[subtype] || "sub-xhb"}" aria-hidden="true"></span>`;
 const formatIconURL = slug => `https://battleofthebits.com/disk/icons/formats/${encodeURIComponent(slug)}.png`;
@@ -15,10 +15,13 @@ const MOCK = new URLSearchParams(location.search).has("mock");
 const MOCK_HANG = new URLSearchParams(location.search).has("hang");
 const mockDelay = data => new Promise(resolve => setTimeout(() => resolve(data), 900));
 
+const MAJOR_TYPE = "0";
 const XHB_TYPE = "3";
+const SUPPORTED_TYPES = [MAJOR_TYPE, XHB_TYPE];
 // Each supported format has templates/<slug>/project.dnm
 const SUPPORTED_FORMATS = ["nsf"];
 const templateURL = slug => `templates/${slug}/project.dnm`;
+const hasTemplate = slug => SUPPORTED_FORMATS.includes(slug);
 
 const $ = id => document.getElementById(id);
 let battle = null;
@@ -37,9 +40,18 @@ function sanitizeTitle(title) {
     .replace(/[. ]+$/, "");                // no trailing dots or spaces
 }
 
+// The " (format)" ending of a download's name. A major only gets one when it has one or two formats
+// (typically a battle format and its art format); XHBs are named after their first.
+function formatSuffix(b) {
+  if (String(b.type) !== MAJOR_TYPE) return ` (${b.format})`;
+  const count = b.formats.length;
+  return count === 1 || count === 2 ? ` (${b.formats.join(", ")})` : "";
+}
+
 function folderName(b) {
   const title = sanitizeTitle(b.title);
-  return `BotB #${b.id} ${b.subtype}${title ? " " + title : ""} (${b.format})`;
+  const leg = b.leg ? ` - ${sanitizeTitle(b.leg)}` : ""; // one round of a multi-leg battle
+  return `BotB #${b.id} ${b.subtype}${title ? " " + title : ""}${leg}${formatSuffix(b)}`;
 }
 
 function battleIdFromUrl(text) {
@@ -60,12 +72,140 @@ function bitpackEntry(b) {
   return (b.period_data || []).find(p => p.type === "entry") || (b.period_data || [])[0] || null;
 }
 
+// "Major" for majors; XHBs are named after their length.
+function subtypeOf(b) {
+  return String(b.type) === MAJOR_TYPE ? "Major" : subtypeFromEntry(bitpackEntry(b));
+}
+
+// When the battle opens: its earliest period, in Unix seconds (null if there are no periods).
+function startOf(b) {
+  const starts = (b.period_data || []).map(p => p.start).filter(s => s != null);
+  return starts.length ? Math.min(...starts) : null;
+}
+
+// "YYYY-MM-DD H:MMPM" in the viewer's own timezone. The current year and ":00" minutes
+// are left out, as is a midnight time unless keepMidnight is set (XHBs, where hours matter).
+function dateLabel(seconds, now, keepMidnight = false) {
+  const d = new Date(seconds * 1000);
+  const pad = n => String(n).padStart(2, "0");
+  const year = d.getFullYear() === new Date(now * 1000).getFullYear() ? "" : `${d.getFullYear()}-`;
+  const day = `${year}${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  if (!keepMidnight && d.getHours() === 0 && d.getMinutes() === 0) return day;
+  const mins = d.getMinutes() ? `:${pad(d.getMinutes())}` : "";
+  const time = `${d.getHours() % 12 || 12}${mins}${d.getHours() < 12 ? "AM" : "PM"}`;
+  return `${day} ${time}`;
+}
+
+// "1d 6hr 12m": the time left until a moment.
+function countdownLabel(seconds, now) {
+  const minutes = Math.max(0, Math.ceil((seconds - now) / 60)); // "1m" until the moment itself
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60) % 24;
+  const parts = [];
+  if (days) parts.push(`${days}d`);
+  if (days || hours) parts.push(`${hours}hr`);
+  parts.push(`${minutes % 60}m`);
+  return parts.join(" ");
+}
+
+// Where a battle is now, worked out from its period times (battle/load has no "period" field).
+//   upcoming: before the start, or between rounds; `until` is when the next round opens
+//   entry/bit: a round is open; `until` is when it closes
+//   vote: every round has closed; `until` is when the last tally happens
+//   completed: `start` to `end`
+function battleState(b, now = Date.now() / 1000) {
+  const periods = (b.period_data || []).filter(p => p.start != null && p.end != null);
+  if (!periods.length) return null;
+  const open = periods.filter(p => p.start <= now && now < p.end);
+  if (open.length) {
+    const next = open.reduce((a, p) => (p.end < a.end ? p : a)); // the one closing first
+    return { name: next.type || "entry", until: next.end };
+  }
+  const ahead = periods.filter(p => p.start > now).map(p => p.start);
+  if (ahead.length) return { name: "upcoming", until: Math.min(...ahead) };
+  const end = Math.max(...periods.map(p => p.tally || p.end));
+  if (now < end) return { name: "vote", until: end };
+  return { name: "completed", start: startOf(b), end };
+}
+
+// The period and time details of a battle's line:
+//   upcoming: countdown and start · entry: time left · vote: time left, majors only
+//   completed: start–end
+function whenLabel(b, now = Date.now() / 1000) {
+  const state = battleState(b, now);
+  if (!state) return "";
+  let time = "";
+  const date = seconds => dateLabel(seconds, now, String(b.type) === XHB_TYPE);
+  if (state.name === "completed") time = `${date(state.start)}–${date(state.end)}`;
+  else if (state.name === "upcoming") time = `${countdownLabel(state.until, now)} (${date(state.until)})`;
+  else if (state.name !== "vote" || String(b.type) === MAJOR_TYPE) time = countdownLabel(state.until, now);
+  return [state.name, time].filter(Boolean).join(" ");
+}
+
+// A battle's legs (its rounds, including any bit period) in the order they open.
+function legsOf(b) {
+  return (b.period_data || [])
+    .filter(p => p.start != null && p.end != null)
+    .sort((a, b) => a.start - b.start);
+}
+
+// One leg's time: upcoming (countdown and start), open (time left), or completed (start–end).
+function legState(leg, now = Date.now() / 1000) {
+  if (now < leg.start) return "upcoming";
+  return now < leg.end ? "current" : "past";
+}
+
+function legLabel(leg, keepMidnight, now = Date.now() / 1000) {
+  const date = seconds => dateLabel(seconds, now, keepMidnight);
+  const state = legState(leg, now);
+  if (state === "upcoming") return `upcoming ${countdownLabel(leg.start, now)} (${date(leg.start)})`;
+  if (state === "current") return `${leg.type || "entry"} ${countdownLabel(leg.end, now)}`;
+  return `completed ${date(leg.start)}–${date(leg.end)}`;
+}
+
+// API responses are kept in localStorage so reloads don't keep asking BotB for the same thing.
+// (Images need no help: BotB lets the browser keep them for a week.)
+const CACHE_PREFIX = "battol:";
+const CACHE_MS = 5 * 60 * 1000;
+const COMPLETED_CACHE_MS = 7 * 24 * 60 * 60 * 1000; // finished battles rarely change
+
+function readCache(url) {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_PREFIX + url));
+  } catch {
+    return null; // storage blocked, or a damaged entry
+  }
+}
+
+function writeCache(url, entry) {
+  try {
+    localStorage.setItem(CACHE_PREFIX + url, JSON.stringify(entry));
+  } catch {
+    // storage blocked or full: carry on without caching
+  }
+}
+
+// The response for url as { at, data }, from the cache while it's young enough. Only responses
+// that pass `valid` are stored. `maxAge` gets the cached entry, so its lifetime can depend on it.
+async function cachedJSON(url, { valid, maxAge = () => CACHE_MS, fresh = false }) {
+  const hit = fresh ? null : readCache(url);
+  if (hit && Date.now() - hit.at < maxAge(hit)) return hit;
+  const res = await fetch(url);
+  const entry = { at: Date.now(), data: await res.json() };
+  if (res.ok && valid(entry.data)) writeCache(url, entry);
+  return entry;
+}
+
+// A battle that was already over when it was fetched can be kept much longer.
+const battleMaxAge = ({ at, data }) =>
+  battleState(data, at / 1000)?.name === "completed" ? COMPLETED_CACHE_MS : CACHE_MS;
+
 // One battle from the load API (or the mock). Resolves to null when there's no such battle.
 async function fetchBattle(id) {
   if (MOCK && MOCK_HANG) return new Promise(() => {});
   const data = MOCK
     ? MOCK_BATTLES.find(b => b.id === String(id))
-    : await (await fetch(API_BATTLE(id))).json();
+    : (await cachedJSON(API_BATTLE(id), { valid: d => !!(d && d.id), maxAge: battleMaxAge })).data;
   return data && data.id ? data : null;
 }
 
@@ -86,10 +226,12 @@ function selectBattle(data) {
     title: data.title,
     type: String(data.type),
     format: (data.format_tokens || [])[0] || "",
+    formats: data.format_tokens || [],
+    legCount: legsOf(data).length,
     bitpack: entry && entry.bitpack ? entry.bitpack : null,
     bitpackStart: entry ? entry.start : null, // Unix seconds, timezone-proof
     bitpackDone: entry ? !!entry.done : false,
-    subtype: subtypeFromEntry(entry),
+    subtype: subtypeOf(data),
     host: data.hosts_names || "",
     url: data.url || `https://battleofthebits.com/arena/Battle/${data.id}`,
   };
@@ -104,6 +246,7 @@ $("battleList").after(battleCard);
 
 function resetSteps() {
   battleCard.innerHTML = "";
+  clearLegs();
   $("step2").hidden = true;
   $("step3").hidden = true;
 }
@@ -200,11 +343,13 @@ $("url").addEventListener("keydown", e => {
   }
 });
 
+const ENTER_STAGGER_MS = 60; // between one battle button starting to appear and the next
+
 // Stands in for battle buttons while the list loads: dashed, with a question block where the art goes.
 function makePlaceholder(text = "Supplicating server...") {
   const el = document.createElement("div");
   el.className = "slot battle-btn placeholder battle-enter";
-  el.style.animationDelay = "120ms"; // just after the paste slot
+  el.style.animationDelay = `${ENTER_STAGGER_MS}ms`; // just after the paste slot
   el.setAttribute("aria-busy", "true");
   const block = document.createElement("span");
   block.className = "thumb qblock";
@@ -218,39 +363,277 @@ function makePlaceholder(text = "Supplicating server...") {
 }
 
 // Current and upcoming battles (upcoming ones come back with period "warmup").
-async function loadBattleList() {
+// `fresh` skips the cache.
+let listLoadedAt = 0; // when the list on screen was fetched; 0 while there's none
+let listLoading = false;
+
+// Called whenever the list comes into view: loads it if it's missing or has gone stale.
+function showList() {
+  if (!listLoading && Date.now() - listLoadedAt >= CACHE_MS) loadBattleList();
+}
+
+async function loadBattleList({ fresh = false } = {}) {
   const list = $("battleList");
+  listLoading = true;
+  listLoadedAt = 0;
   $("refreshBtn").disabled = true;
   list.className = "battle-list";
   list.replaceChildren(makePlaceholder());
   try {
-    const battles = MOCK
-      ? await mockDelay(MOCK_BATTLES)
-      : await (await fetch(APICurrentBattlesURL)).json();
-    const nsfXHBs = battles.filter(b => String(b.type) === XHB_TYPE && SUPPORTED_FORMATS.some(f => (b.format_tokens || []).includes(f)));
+    const { at, data: battles } = MOCK
+      ? { at: Date.now(), data: await mockDelay(MOCK_BATTLES) }
+      : await cachedJSON(APICurrentBattlesURL, { valid: Array.isArray, fresh });
+    // Earliest start first, so the farthest-off battle is last.
+    const listed = battles
+      .filter(b => SUPPORTED_TYPES.includes(String(b.type)))
+      .sort((a, b) => startOf(a) - startOf(b));
+    listLoadedAt = at;
     list.className = "battle-list";
     list.textContent = "";
-    if (nsfXHBs.length === 0) {
+    if (listed.length === 0) {
       list.className = "battle-list muted";
-      list.textContent = "No current or upcoming NSF battles.";
+      list.textContent = "No current or upcoming battles.";
       return;
     }
-    for (const [i, b] of nsfXHBs.entries()) {
+    for (const [i, b] of listed.entries()) {
       const btn = makeBattleButton(b, () => openBattle(b, btn.getBoundingClientRect()));
       btn.classList.add("battle-enter");
-      btn.style.animationDelay = `${(i + 1) * 120}ms`; // after the paste button; boom, boom, boom…
+      btn.style.animationDelay = `${(i + 1) * ENTER_STAGGER_MS}ms`; // after the paste button; boom, boom, boom…
       list.appendChild(btn);
     }
   } catch (e) {
     list.className = "error";
     list.textContent = "Couldn't load the battle list: " + e.message;
   } finally {
+    listLoading = false;
     $("refreshBtn").disabled = false;
   }
 }
 // One builder for every battle button: list entries (buttons) and the selected header (a block with links).
 const formatLyceumURL = slug => `https://battleofthebits.com/lyceum/View/${encodeURIComponent(slug)}+%28format%29`;
 const profileURL = name => `https://battleofthebits.com/barracks/Profile/${encodeURIComponent(name)}/`;
+
+// Keeps a button's details on one line: formats that don't fit are folded into "(+x)".
+// If even that is too wide (a narrow screen), the line wraps so the other details stay visible.
+// In the selected header (.expanded) nothing is folded away: a format list that doesn't fit on
+// the first line starts on its own line instead.
+function fitFormats(line) {
+  if (line.classList.contains("expanded")) return stackFormats(line);
+  const items = line.querySelectorAll(".fmt");
+  const more = line.querySelector(".fmt-more");
+  if (!more || !line.clientWidth) return; // no formats, or not on screen
+  const overflows = () => line.scrollWidth > line.clientWidth;
+  const show = count => {
+    items.forEach((item, i) => { item.hidden = i >= count; });
+    more.textContent = `(+${items.length - count})`;
+    more.hidden = count === items.length;
+  };
+  line.classList.remove("wraps");
+  show(items.length);
+  if (!overflows()) return;
+  // Each check makes the browser lay the page out again, so search by halves: about 7 checks for
+  // 100 formats, where dropping one at a time took about 100.
+  let fits = 0;
+  let low = 1;
+  let high = items.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    show(middle);
+    if (overflows()) high = middle - 1;
+    else {
+      fits = middle;
+      low = middle + 1;
+    }
+  }
+  show(fits);
+  if (overflows()) line.classList.add("wraps");
+}
+
+function stackFormats(line) {
+  if (!line.clientWidth) return; // not on screen
+  line.classList.remove("stacked");
+  line.classList.add("measuring"); // everything on one line, to see whether it fits
+  const tooWide = line.scrollWidth > line.clientWidth;
+  line.classList.remove("measuring");
+  line.classList.toggle("stacked", tooWide);
+}
+
+// Refits when a line's width changes, including when it first appears.
+const fittedWidths = new WeakMap();
+const formatFitter = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (fittedWidths.get(target) === target.clientWidth) continue; // only the height changed
+    fittedWidths.set(target, target.clientWidth);
+    fitFormats(target);
+  }
+});
+
+// The label as HTML, with its leading period word wrapped so each period can be styled.
+// A bit period is open for submissions too, so it's styled like entry.
+function whenHTML(label) {
+  const [name, ...rest] = label.split(" ");
+  const style = name === "bit" ? "entry" : name;
+  return [`<span class="state state-${escapeHtml(style)}">${escapeHtml(name)}</span>`, ...rest.map(escapeHtml)].join(" ");
+}
+
+// Keeps the times current, checking every second so each change shows as it happens. A label can
+// change width, so its line is refitted.
+const labelSources = new WeakMap(); // .when element -> function returning its current label
+function updateTimes() {
+  for (const el of document.querySelectorAll(".when")) {
+    const label = labelSources.get(el)();
+    if (el.textContent === label) continue;
+    el.innerHTML = whenHTML(label);
+    fitFormats(el.closest(".details"));
+  }
+  // The single-leg bitpack card unlocks when its battle starts.
+  if (battle && battle.legCount <= 1 && battle.bitpack) {
+    const card = $("bitpackCard");
+    const released = isReleased(battle.bitpackStart, battle.bitpackDone);
+    if (released !== card.hasAttribute("href")) setBitpackLink(card, $("bitpackTitle"), battle, released, "battle");
+  }
+}
+setInterval(updateTimes, 1000);
+// Background tabs run timers slowly, so catch up as soon as the page is looked at again.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) updateTimes(); });
+
+// Format names with their icons. With links they go to the Lyceum, spaced so the list can wrap.
+function formatListHTML(formats, links) {
+  return formats.map(format => {
+    const inner = `${formatIconHTML(format)}${escapeHtml(format)}`;
+    return links
+      ? `<a class="fmt" href="${formatLyceumURL(format)}" target="_blank" rel="noopener">${inner}</a>`
+      : `<span class="fmt">${inner}</span>`;
+  }).join(links ? " " : "");
+}
+
+// A download card like the ones for single-leg battles: a box holding the download link, and
+// room under it for a note. The note is outside the link so opening it never starts a download.
+function makeCard(icon, label) {
+  const box = document.createElement("div");
+  box.className = "zip-box";
+  const card = document.createElement("a");
+  card.className = "zip-card";
+  card.setAttribute("aria-label", label);
+  card.innerHTML =
+    `<div class="zip-banner"></div><div class="zip-body">` +
+    `<svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#${icon}"/></svg>` +
+    `<ul class="zip-files"></ul></div>`;
+  const note = document.createElement("div");
+  note.className = "zip-note";
+  box.append(card, note);
+  return { box, card, note, banner: card.querySelector(".zip-banner"), list: card.querySelector(".zip-files") };
+}
+
+// Blob URLs of the leg zips on screen, released when the legs are cleared.
+let legZipURLs = [];
+function clearLegs() {
+  legZipURLs.forEach(url => URL.revokeObjectURL(url));
+  legZipURLs = [];
+  $("legs").replaceChildren();
+}
+
+// One leg's zip and bitpack cards. `b` is the battle narrowed to that leg. The zip is only built
+// when asked for, so a long calendar doesn't build every day's up front.
+function makeLegDownloads(leg, b) {
+  const body = document.createElement("div");
+  body.className = "leg-body";
+  const zip = makeCard("zip", "Download project zip");
+  zip.banner.textContent = `${folderName(b)}.zip`;
+  zip.list.replaceChildren(...zipFileItems(b.formats));
+  zip.note.replaceChildren(...zipMissingNote(b.formats));
+  body.append(zip.box);
+
+  let refresh = () => {};
+  if (b.bitpack) {
+    const pack = makeCard("file", "Download bitpack");
+    const name = document.createElement("li");
+    name.textContent = b.bitpack;
+    pack.list.append(name);
+    refresh = () => setBitpackLink(pack.card, pack.banner, b, isReleased(leg.start, leg.done), "round");
+    refresh();
+    body.append(pack.box);
+  } else {
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent = "No bitpack listed for this round.";
+    body.append(note);
+  }
+
+  let started = false;
+  const prepare = async () => {
+    if (started) return;
+    started = true;
+    try {
+      const blob = await buildZip(b);
+      if (!body.isConnected) return; // the battle was closed or changed meanwhile
+      const url = URL.createObjectURL(blob);
+      legZipURLs.push(url);
+      zip.card.href = url;
+      zip.card.download = `${folderName(b)}.zip`;
+    } catch (e) {
+      started = false; // reopening the round tries again
+      const error = document.createElement("p");
+      error.className = "error";
+      error.textContent = e.message;
+      body.append(error);
+    }
+  };
+  return { body, prepare, refresh };
+}
+
+// A collapsible section per leg: its name tagged with its formats, then its time; inside, its
+// downloads. Formats that don't fit beside the name drop to their own line, as in the header.
+// A leg that's open for entries starts expanded.
+function makeLeg(leg, number, keepMidnight) {
+  const el = document.createElement("li");
+  el.className = `leg leg-${legState(leg)}`;
+  const label = leg.name || `Round ${number}`; // the API sends false or "" for unnamed rounds
+  const formatList = leg.formats || [];
+  const title = document.createElement("div");
+  title.className = "leg-title details expanded";
+  const formats = formatListHTML(formatList, true);
+  title.innerHTML =
+    `<span class="leg-name">${escapeHtml(label)}</span>` +
+    (formats ? `<span class="fmt-sep"> </span><span class="formats">${formats}</span>` : "");
+  const line = document.createElement("small");
+  line.className = "details";
+  line.innerHTML = `<span class="nowrap when">${whenHTML(legLabel(leg, keepMidnight))}</span>`;
+
+  const downloads = makeLegDownloads(leg, {
+    ...battle,
+    leg: label,
+    format: formatList[0] || "",
+    formats: formatList,
+    bitpack: leg.bitpack || null,
+  });
+  labelSources.set(line.firstChild, () => {
+    el.className = `leg leg-${legState(leg)}`;
+    downloads.refresh(); // the bitpack unlocks when the leg starts
+    return legLabel(leg, keepMidnight);
+  });
+
+  const section = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.append(title, line);
+  section.append(summary, downloads.body);
+  section.addEventListener("toggle", () => { if (section.open) downloads.prepare(); });
+  section.open = legState(leg) === "current";
+  el.append(section);
+  formatFitter.observe(title);
+  return el;
+}
+
+// Battles with a single leg say everything in their header, so they get no list.
+// `battle` must already be the selected one: the leg downloads are built from it.
+function renderLegs(b) {
+  clearLegs();
+  const legs = legsOf(b);
+  if (legs.length < 2) return;
+  $("legs").append(...legs.map((leg, i) => makeLeg(leg, i + 1, String(b.type) === XHB_TYPE)));
+  // A zip needs its section on the page before it can be attached.
+  $("legs").querySelectorAll("details[open]").forEach(s => s.dispatchEvent(new Event("toggle")));
+}
 
 function makeBattleButton(b, onClick, { links = false } = {}) {
   const btn = document.createElement(onClick ? "button" : "div");
@@ -260,6 +643,7 @@ function makeBattleButton(b, onClick, { links = false } = {}) {
   thumb.className = "thumb";
   thumb.alt = "";
   thumb.loading = "lazy";
+  thumb.decoding = "async"; // big cover art mustn't stall the fly-in
   thumb.src = b.cover_art_url;
   thumb.onerror = () => thumb.remove();
   const title = document.createElement(links ? "a" : "span");
@@ -273,25 +657,28 @@ function makeBattleButton(b, onClick, { links = false } = {}) {
   }
   const meta = document.createElement("span");
   meta.className = "meta";
-  // One line: subtype · id · period · format · host. Raw API data has format_tokens, not format.
+  // One line: subtype · host · period and time · formats.
   const small = document.createElement("small");
-  const subtype = subtypeFromEntry(bitpackEntry(b));
-  const format = (b.format_tokens || [])[0] || b.format || "";
-  const period = b.period === "warmup" ? "upcoming" : b.period || "";
+  small.className = links ? "details expanded" : "details"; // the selected header shows every format
+  const subtype = subtypeOf(b);
   const host = escapeHtml(b.hosts_names || "");
-  const formatInner = `${formatIconHTML(format)}${escapeHtml(format)}`;
-  const formatHTML = links && format
-    ? `<a href="${formatLyceumURL(format)}" target="_blank" rel="noopener">${formatInner}</a>`
-    : formatInner;
+  const formatsHTML = formatListHTML(b.format_tokens || [], links);
+  // The list view folds what doesn't fit into this counter.
+  const moreHTML = links ? "" : `<span class="fmt-more" hidden></span>`;
   const hostHTML = links && b.hosts_names
     ? `<a href="${profileURL(b.hosts_names)}" target="_blank" rel="noopener">${host}</a>`
     : host;
+  const when = whenLabel(b);
+  // Fixed-size details first; the formats come last.
   small.innerHTML =
-    `<span class="nowrap">${subtypeIconHTML(subtype)}${subtype}</span> · #${b.id}` +
-    (period ? ` · ${escapeHtml(period)}` : "") +
-    ` · <span class="nowrap">${formatHTML}</span>` +
-    ` · hosted by ${hostHTML}`;
+    `<span class="nowrap">${subtypeIconHTML(subtype)}${subtype}</span>` +
+    (host ? ` · ${hostHTML}` : "") +
+    (when ? ` · <span class="nowrap when">${whenHTML(when)}</span>` : "") +
+    (formatsHTML ? `<span class="fmt-sep"> · </span><span class="formats">${formatsHTML}${moreHTML}</span>` : "");
+  const whenEl = small.querySelector(".when");
+  if (whenEl) labelSources.set(whenEl, () => whenLabel(b));
   meta.append(title, small);
+  formatFitter.observe(small);
   btn.append(thumb, meta);
   if (onClick) btn.addEventListener("click", onClick);
   return btn;
@@ -334,6 +721,7 @@ function enterSelected(data, fromRect) {
   wrap.append(btn, close);
   slot.appendChild(wrap);
   document.body.classList.add("battle-selected");
+  renderLegs(data);
   if (fromRect) {
     const r = btn.getBoundingClientRect();
     btn.animate(
@@ -352,6 +740,7 @@ function exitSelected() {
   resetSteps();
   $("status").className = "muted";
   $("status").textContent = "";
+  showList();
 }
 
 function closeSelected() {
@@ -408,39 +797,49 @@ function applyURLState() {
 }
 
 window.addEventListener("popstate", applyURLState);
-$("refreshBtn").addEventListener("click", () => loadBattleList());
+$("refreshBtn").addEventListener("click", () => loadBattleList({ fresh: true }));
 const deepLinkId = getURLBattleId();
 if (deepLinkId) showLoadingHeader(deepLinkId);
-loadBattleList();
-applyURLState();
+applyURLState(); // loads the list too, unless a battle link goes straight to a battle
 
-function render(b) {
-  const warnings = [];
-  if (b.type !== XHB_TYPE) warnings.push("This battle type isn't supported.");
-  if (!SUPPORTED_FORMATS.includes(b.format)) warnings.push(`Format "${b.format}" has no template yet; supported: ${SUPPORTED_FORMATS.join(", ")}.`);
-  battleCard.innerHTML = warnings.map(w => `<p class="error">${escapeHtml(w)}</p>`).join("");
-  $("zipName").textContent = `${folderName(b)}.zip`;
-  prepareZipLink(b);
-  $("step2").hidden = false;
-  $("step3").hidden = false;
+// The files listed on a zip card. Several formats each have their own folder.
+function zipFileItems(formats) {
+  const multi = formats.length > 1;
+  const names = [...formats.filter(hasTemplate).map(f => (multi ? `${f}/project.dnm` : "project.dnm")), "README.txt"];
+  return names.map(name => {
+    const li = document.createElement("li");
+    li.textContent = name;
+    return li;
+  });
+}
 
-  const card = $("bitpackCard");
-  const note = $("bitpackNote");
-  if (!b.bitpack) {
-    card.hidden = true;
-    note.textContent = "No bitpack listed for this battle.";
-    return;
+// The note that follows the files when formats have no template. Several are summed up in a
+// collapsed section that lists them all. Empty when every format has one.
+function zipMissingNote(formats) {
+  const missing = formats.filter(f => !hasTemplate(f));
+  if (!missing.length) return [];
+  const others = missing.length - 1;
+  if (!others) {
+    const note = document.createElement("div");
+    note.textContent = `(no template defined for ${missing[0]})`;
+    return [note];
   }
-  card.hidden = false;
-  $("bitpackName").textContent = b.bitpack;
-  // Released once the entry period has started (or the battle is marked done).
-  const available = b.bitpackDone || (b.bitpackStart != null && Date.now() / 1000 >= b.bitpackStart);
-  note.textContent = "";
-  $("bitpackTitle").textContent = available
-    ? "Download bitpack"
-    : "Download bitpack · Available once the battle starts.";
-  // The link goes to BotB's download page, so the user's own login does the fetch.
-  // Unreleased: no href, and the card is faded and inert (see .zip-card:not([href])).
+  const section = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = `(no template defined for ${missing[0]} and ${others} ${others === 1 ? "other" : "others"})`;
+  const all = document.createElement("div");
+  all.textContent = missing.join(", ");
+  section.append(summary, all);
+  return [section];
+}
+
+// A bitpack is released once its period has started (or is marked done).
+const isReleased = (start, done) => !!done || (start != null && Date.now() / 1000 >= start);
+
+// The link goes to BotB's download page, so the user's own login does the fetch.
+// Unreleased: no href, and the card is faded and inert (see .zip-card:not([href])).
+function setBitpackLink(card, banner, b, available, opens) {
+  banner.textContent = available ? "Download bitpack" : `Download bitpack · Available once the ${opens} starts.`;
   if (available) {
     card.href = BITPACK_URL(b.id, b.bitpack);
     card.target = "_blank";
@@ -450,18 +849,63 @@ function render(b) {
   }
 }
 
-// Builds the zip for a battle: a folder holding the template and a README.
+function render(b) {
+  const warnings = [];
+  if (!SUPPORTED_TYPES.includes(b.type)) warnings.push("This battle type isn't supported.");
+  battleCard.innerHTML = warnings.map(w => `<p class="error">${escapeHtml(w)}</p>`).join("");
+  const multiLeg = b.legCount > 1; // downloads are listed with each round instead
+  $("step2").hidden = multiLeg;
+  $("step3").hidden = multiLeg;
+  if (multiLeg) return;
+  $("zipName").textContent = `${folderName(b)}.zip`;
+  $("zipFiles").replaceChildren(...zipFileItems(b.formats));
+  $("zipNote").replaceChildren(...zipMissingNote(b.formats));
+  prepareZipLink(b);
+
+  const card = $("bitpackCard");
+  const note = $("bitpackNote");
+  if (!b.bitpack) {
+    $("bitpackBox").hidden = true;
+    note.textContent = "No bitpack listed for this battle.";
+    return;
+  }
+  $("bitpackBox").hidden = false;
+  $("bitpackName").textContent = b.bitpack;
+  note.textContent = "";
+  setBitpackLink(card, $("bitpackTitle"), b, isReleased(b.bitpackStart, b.bitpackDone), "battle");
+}
+
+// Builds the zip for a battle: a folder holding a README, plus the project template if there is one.
+// A battle with several formats gets a subfolder for each, holding that format's template.
+// A format without a template gets a note instead: in the README, or in its subfolder's own README.
+const missingNote = f => `No project source files defined for format "${f}"`;
+
+async function addTemplate(folder, format) {
+  const res = await fetch(templateURL(format));
+  if (!res.ok) throw new Error(`Couldn't load the template for format "${format}".`);
+  folder.file("project.dnm", await res.arrayBuffer());
+}
+
 async function buildZip(b) {
   const zip = new JSZip();
   const folder = zip.folder(folderName(b));
-  const res = await fetch(templateURL(b.format));
-  if (!res.ok) throw new Error(`No template found for format "${b.format}".`);
-  folder.file("project.dnm", await res.arrayBuffer());
   const hostProfile = `https://battleofthebits.com/barracks/Profile/${encodeURIComponent(b.host)}/`;
-  const lines = [b.url, `${b.title} (${b.format})`, `${b.host} ${hostProfile}`];
+  const title = b.leg ? `${b.title} - ${b.leg}` : b.title;
+  const lines = [b.url, `${title} (${b.format})`, `${b.host} ${hostProfile}`];
   if (b.bitpack) lines.push(`Bitpack: ${BITPACK_URL(b.id, b.bitpack)}`);
-  const readme = lines.join("\n") + "\n";
-  folder.file("README.txt", readme);
+  if (b.formats.length > 1) {
+    for (const f of b.formats) {
+      const sub = folder.folder(f);
+      if (hasTemplate(f)) await addTemplate(sub, f);
+      else sub.file("README.txt", missingNote(f) + "\n");
+    }
+  } else {
+    for (const f of b.formats) {
+      if (hasTemplate(f)) await addTemplate(folder, f);
+      else lines.push(missingNote(f));
+    }
+  }
+  folder.file("README.txt", lines.join("\n") + "\n");
   return zip.generateAsync({ type: "blob" });
 }
 
