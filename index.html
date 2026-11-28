@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<script>if (new URLSearchParams(location.search).has("battle-id")) document.body.classList.add("battle-selected");</script>
 <main class="app-card">
   <div id="selectedSlot"></div>
 
@@ -15,18 +16,26 @@
   <div class="list-head">
     <h3>Battles of the Bits:</h3>
     <button type="button" id="refreshBtn" class="refresh-btn" aria-label="Refresh battle list" title="Refresh">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <polyline points="23 4 23 10 17 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <polyline points="1 20 1 14 7 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#refresh"/></svg>
     </button>
   </div>
   <div id="status" class="muted"></div>
   <div id="urlSlot" class="battle-list">
-    <button type="button" id="urlButton" class="slot battle-enter">Paste a battle URL</button>
-    <input type="text" id="url" class="slot" aria-label="Battle URL" placeholder="Paste a battle URL" hidden>
+    <button type="button" id="urlButton" class="slot battle-btn battle-enter" aria-haspopup="dialog">
+      <span class="thumb paste-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><use href="icons.svg#paste"/></svg>
+      </span>
+      <span class="meta">
+        <span class="battle-title">Pasta battle URL</span>
+      </span>
+    </button>
   </div>
+  <dialog id="pasteDialog" class="paste-dialog" aria-label="Pasta battle URL">
+    <div class="paste-body">
+    <input type="text" id="url" class="url-input" aria-label="Battle URL" placeholder="https://battleofthebits.com/arena/Battle/…">
+    <p id="pasteStatus" class="muted" aria-live="polite"></p>
+    </div>
+  </dialog>
   <div id="battleList" class="battle-list muted">Loading battles…</div>
 </div>
 
@@ -34,14 +43,7 @@
   <a id="zipCard" class="zip-card" aria-label="Download project zip">
     <div id="zipName" class="zip-banner"></div>
     <div class="zip-body">
-    <svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <!-- zip folder -->
-      <path d="M2.5 5.5h7l2 2h10v12h-19z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-      <!-- zipper teeth -->
-      <path d="M6 9.5h2M6 11.5h2M6 13.5h2M6 15.5h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-      <!-- download arrow -->
-      <path d="M16.5 11v6.5M14 15l2.5 2.5L19 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
+    <svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#zip"/></svg>
     <ul class="zip-files">
       <li>project.dnm</li>
       <li>README.txt</li>
@@ -51,20 +53,27 @@
 </div>
 
 <div class="step" id="step3" hidden>
-  <h3>Bitpack</h3>
+  <a id="bitpackCard" class="zip-card" aria-label="Download bitpack">
+    <div id="bitpackTitle" class="zip-banner">Download bitpack</div>
+    <div class="zip-body">
+      <svg class="zip-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#file"/></svg>
+      <ul class="zip-files"><li id="bitpackName"></li></ul>
+    </div>
+  </a>
   <p id="bitpackNote" class="muted"></p>
-  <button id="bitpackBtn" hidden></button>
 </div>
 
 </main>
 
 <footer class="credits">
-  Built with <a href="https://bullframecss.marcopontili.com" target="_blank" rel="noopener">bullframe.css</a>
+  built with <a href="https://bullframecss.marcopontili.com" target="_blank" rel="noopener">bullframe.css</a>
   · <a href="https://stuk.github.io/jszip/" target="_blank" rel="noopener">JSZip</a>
   · battle data and icons from <a href="https://battleofthebits.com" target="_blank" rel="noopener">Battle of the Bits</a>
+  · blame <a href="https://battleofthebits.com/barracks/Profile/blockblockblock/" target="_blank" rel="noopener">blockblockblock</a>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="mock.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

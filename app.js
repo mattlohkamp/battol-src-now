@@ -9,6 +9,12 @@ const subtypeIconHTML = subtype =>
 const formatIconURL = slug => `https://battleofthebits.com/disk/icons/formats/${encodeURIComponent(slug)}.png`;
 const formatIconHTML = slug => `<span class="fmt-icon" style="background-image: url('${formatIconURL(slug)}')" aria-hidden="true"></span>`;
 
+// ?mock: use the sample battles in mock.js instead of the live API, for layout testing.
+const MOCK = new URLSearchParams(location.search).has("mock");
+// ?mock&hang: battle lookups never answer, to try the loading timeout.
+const MOCK_HANG = new URLSearchParams(location.search).has("hang");
+const mockDelay = data => new Promise(resolve => setTimeout(() => resolve(data), 900));
+
 const XHB_TYPE = "3";
 // Each supported format has templates/<slug>/project.dnm
 const SUPPORTED_FORMATS = ["nsf"];
@@ -54,6 +60,20 @@ function bitpackEntry(b) {
   return (b.period_data || []).find(p => p.type === "entry") || (b.period_data || [])[0] || null;
 }
 
+// One battle from the load API (or the mock). Resolves to null when there's no such battle.
+async function fetchBattle(id) {
+  if (MOCK && MOCK_HANG) return new Promise(() => {});
+  const data = MOCK
+    ? MOCK_BATTLES.find(b => b.id === String(id))
+    : await (await fetch(API_BATTLE(id))).json();
+  return data && data.id ? data : null;
+}
+
+function showMessage(msg) {
+  $("status").className = "muted";
+  $("status").textContent = msg;
+}
+
 function showError(msg) {
   $("status").className = "error";
   $("status").textContent = msg;
@@ -96,76 +116,117 @@ async function lookupById(id, { push = true } = {}) {
   $("status").className = "muted";
   $("status").textContent = "Looking up battle…";
   try {
-    const res = await fetch(API_BATTLE(id));
-    const data = await res.json();
+    const data = await fetchBattle(id);
     if (token !== requestToken) return; // a newer lookup has started
-    if (!data || !data.id) return showError("Battle not found.");
+    if (!data || !data.id) return failDeepLink("Battle not found.");
     openBattle(data, null, { push });
   } catch (e) {
     if (token !== requestToken) return;
-    showError("Couldn't reach the Battle of the Bits API: " + e.message);
+    failDeepLink("Couldn't reach the Battle of the Bits API: " + e.message);
   }
 }
 
-// Look up automatically once typing or pasting has paused, so partial input doesn't fire requests.
-const URL_DEBOUNCE_MS = 400;
-let urlTimer = null;
+// Paste dialog: the paste button opens a modal with the URL input. A valid battle URL selects
+// that battle straight away and closes the dialog; anything else shows a message inside it.
+const VALIDATE_DELAY_MS = 400;
+let validateTimer = null;
+let validateToken = 0; // only the newest check may act
 
-function onUrlChanged() {
-  const text = $("url").value.trim();
-  if (!text) {
-    requestToken++; // cancel any pending lookup
-    return;
-  }
-  const id = battleIdFromUrl(text);
-  if (!id) return showError("That doesn't look like a battle URL.");
-  if (battle && String(battle.id) === id) return; // already showing this battle
-  lookupById(id);
+const pasteDialog = $("pasteDialog");
+
+function setPasteStatus(msg, kind = "muted") {
+  $("pasteStatus").className = kind;
+  $("pasteStatus").textContent = msg;
 }
 
-// The URL slot is a button until clicked, then becomes a focused input.
-function showUrlInput(value = "") {
-  $("urlButton").hidden = true;
-  $("url").hidden = false;
-  if (value) $("url").value = value;
-}
-
-function showUrlButton() {
-  $("url").hidden = true;
-  $("urlButton").hidden = false;
-}
-
-$("urlButton").addEventListener("click", () => {
-  showUrlInput();
+function openPasteDialog() {
+  setPasteStatus("");
+  if (!pasteDialog.open) pasteDialog.showModal();
   $("url").focus();
+}
+
+function closePasteDialog() {
+  validateToken++; // any check still running is now stale
+  clearTimeout(validateTimer);
+  pasteDialog.close();
+}
+
+// Runs however the dialog closes (cancel, Escape, or a successful paste).
+pasteDialog.addEventListener("close", () => {
+  validateToken++;
+  clearTimeout(validateTimer);
+  $("url").value = "";
+  setPasteStatus("");
 });
 
-$("url").addEventListener("blur", () => {
-  if (!$("url").value.trim()) showUrlButton();
-});
+async function validateUrl() {
+  const token = validateToken;
+  const text = $("url").value.trim();
+  if (!text) return;
+  const id = battleIdFromUrl(text);
+  if (!id) return setPasteStatus("That doesn't look like a battle URL.", "error");
+  setPasteStatus("Checking battle…");
+  try {
+    const data = await fetchBattle(id);
+    if (token !== validateToken) return;
+    if (!data) return setPasteStatus("No battle found at that URL.", "error");
+    closePasteDialog();
+    openBattle(data, null, { push: true });
+  } catch (e) {
+    if (token !== validateToken) return;
+    setPasteStatus("Couldn't reach the Battle of the Bits API: " + e.message, "error");
+  }
+}
 
+// Typing waits for a pause, so partial URLs don't each fire a request. Enter checks straight away.
+function onUrlTyped() {
+  validateToken++;
+  clearTimeout(validateTimer);
+  setPasteStatus("");
+  validateTimer = setTimeout(validateUrl, VALIDATE_DELAY_MS);
+}
+
+$("urlButton").addEventListener("click", openPasteDialog);
+// A click outside the content (the backdrop) closes the dialog.
+pasteDialog.addEventListener("click", e => {
+  if (e.target === pasteDialog) closePasteDialog();
+});
+$("url").addEventListener("input", onUrlTyped);
 $("url").addEventListener("keydown", e => {
-  if (e.key === "Escape") {
-    $("url").value = "";
-    requestToken++; // cancel any pending lookup
-    $("url").blur();
+  if (e.key === "Enter") {
+    e.preventDefault();
+    clearTimeout(validateTimer);
+    validateUrl();
   }
 });
 
-$("url").addEventListener("input", () => {
-  clearTimeout(urlTimer);
-  urlTimer = setTimeout(onUrlChanged, URL_DEBOUNCE_MS);
-});
+// Stands in for battle buttons while the list loads: dashed, with a question block where the art goes.
+function makePlaceholder(text = "Supplicating server...") {
+  const el = document.createElement("div");
+  el.className = "slot battle-btn placeholder battle-enter";
+  el.style.animationDelay = "120ms"; // just after the paste slot
+  el.setAttribute("aria-busy", "true");
+  const block = document.createElement("span");
+  block.className = "thumb qblock";
+  block.setAttribute("aria-hidden", "true");
+  block.innerHTML = `<span class="q">?</span><span class="coin"><span class="boon-icon" aria-hidden="true"></span></span>`; // BotB's boon icon
+  const label = document.createElement("span");
+  label.className = "battle-title";
+  label.textContent = text;
+  el.append(block, label);
+  return el;
+}
 
 // Current and upcoming battles (upcoming ones come back with period "warmup").
 async function loadBattleList() {
   const list = $("battleList");
   $("refreshBtn").disabled = true;
-  list.className = "battle-list muted";
-  list.textContent = "Loading battles…";
+  list.className = "battle-list";
+  list.replaceChildren(makePlaceholder());
   try {
-    const res = await fetch(APICurrentBattlesURL);
-    const battles = await res.json();
+    const battles = MOCK
+      ? await mockDelay(MOCK_BATTLES)
+      : await (await fetch(APICurrentBattlesURL)).json();
     const nsfXHBs = battles.filter(b => String(b.type) === XHB_TYPE && SUPPORTED_FORMATS.some(f => (b.format_tokens || []).includes(f)));
     list.className = "battle-list";
     list.textContent = "";
@@ -187,10 +248,13 @@ async function loadBattleList() {
     $("refreshBtn").disabled = false;
   }
 }
-// One builder for every battle button, in the list and in the selected header.
-function makeBattleButton(b, onClick) {
-  const btn = document.createElement("button");
-  btn.type = "button";
+// One builder for every battle button: list entries (buttons) and the selected header (a block with links).
+const formatLyceumURL = slug => `https://battleofthebits.com/lyceum/View/${encodeURIComponent(slug)}+%28format%29`;
+const profileURL = name => `https://battleofthebits.com/barracks/Profile/${encodeURIComponent(name)}/`;
+
+function makeBattleButton(b, onClick, { links = false } = {}) {
+  const btn = document.createElement(onClick ? "button" : "div");
+  if (onClick) btn.type = "button";
   btn.classList.add("slot", "battle-btn");
   const thumb = document.createElement("img");
   thumb.className = "thumb";
@@ -198,17 +262,36 @@ function makeBattleButton(b, onClick) {
   thumb.loading = "lazy";
   thumb.src = b.cover_art_url;
   thumb.onerror = () => thumb.remove();
-  const title = document.createElement("span");
+  const title = document.createElement(links ? "a" : "span");
   title.className = "battle-title";
   title.textContent = b.title;
+  if (links) {
+    title.href = b.url || `https://battleofthebits.com/arena/Battle/${b.id}`;
+    title.target = "_blank";
+    title.rel = "noopener";
+    title.insertAdjacentHTML("beforeend", `<svg class="ext-icon" viewBox="0 0 24 24" aria-label="opens in a new tab" role="img"><use href="icons.svg#external"/></svg>`);
+  }
   const meta = document.createElement("span");
   meta.className = "meta";
+  // One line: subtype · id · period · format · host. Raw API data has format_tokens, not format.
   const small = document.createElement("small");
   const subtype = subtypeFromEntry(bitpackEntry(b));
-  small.innerHTML = `${subtypeIconHTML(subtype)}${subtype} · #${b.id} · ${escapeHtml(b.period === "warmup" ? "upcoming" : b.period || "")}`;
-  const who = document.createElement("small");
-  who.innerHTML = `${formatIconHTML(b.format)}${escapeHtml(b.format)} · hosted by ${escapeHtml(b.hosts_names)}`;
-  meta.append(title, small, who);
+  const format = (b.format_tokens || [])[0] || b.format || "";
+  const period = b.period === "warmup" ? "upcoming" : b.period || "";
+  const host = escapeHtml(b.hosts_names || "");
+  const formatInner = `${formatIconHTML(format)}${escapeHtml(format)}`;
+  const formatHTML = links && format
+    ? `<a href="${formatLyceumURL(format)}" target="_blank" rel="noopener">${formatInner}</a>`
+    : formatInner;
+  const hostHTML = links && b.hosts_names
+    ? `<a href="${profileURL(b.hosts_names)}" target="_blank" rel="noopener">${host}</a>`
+    : host;
+  small.innerHTML =
+    `<span class="nowrap">${subtypeIconHTML(subtype)}${subtype}</span> · #${b.id}` +
+    (period ? ` · ${escapeHtml(period)}` : "") +
+    ` · <span class="nowrap">${formatHTML}</span>` +
+    ` · hosted by ${hostHTML}`;
+  meta.append(title, small);
   btn.append(thumb, meta);
   if (onClick) btn.addEventListener("click", onClick);
   return btn;
@@ -234,18 +317,19 @@ function openBattle(data, fromRect, { push = true } = {}) {
 
 // Selected mode: the battle's button slides up to the top of the card, and the rest of the list goes away.
 function enterSelected(data, fromRect) {
+  clearLoadTimers();
   const slot = $("selectedSlot");
   slot.innerHTML = "";
   const wrap = document.createElement("div");
   wrap.className = "selected-wrap";
-  const btn = makeBattleButton(data);
+  const btn = makeBattleButton(data, null, { links: true });
   btn.classList.add("selected-btn");
   btn.tabIndex = -1;
   const close = document.createElement("button");
   close.type = "button";
   close.className = "close-btn";
   close.setAttribute("aria-label", "Close battle");
-  close.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  close.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#close"/></svg>`;
   close.addEventListener("click", closeSelected);
   wrap.append(btn, close);
   slot.appendChild(wrap);
@@ -260,21 +344,59 @@ function enterSelected(data, fromRect) {
 }
 
 function exitSelected() {
+  clearLoadTimers();
   requestToken++; // cancel any pending lookup
-  clearTimeout(urlTimer);
   document.body.classList.remove("battle-selected");
   $("selectedSlot").innerHTML = "";
   battle = null;
   resetSteps();
   $("status").className = "muted";
   $("status").textContent = "";
-  $("url").value = "";
-  showUrlButton();
 }
 
 function closeSelected() {
   exitSelected();
   setURLBattle(null);
+}
+
+// Loading view for a deep link: the placeholder sits in the header slot with an X to back out.
+// After 15s it says it's still waiting; after 30s it gives up and returns to the list.
+let loadTimers = [];
+function clearLoadTimers() {
+  loadTimers.forEach(clearTimeout);
+  loadTimers = [];
+}
+
+function makeCloseButton() {
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "close-btn";
+  close.setAttribute("aria-label", "Close battle");
+  close.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons.svg#close"/></svg>`;
+  close.addEventListener("click", closeSelected);
+  return close;
+}
+
+function showLoadingHeader(id) {
+  clearLoadTimers();
+  const label = makePlaceholder(`Supplicating server for battol #${id}...`);
+  const wrap = document.createElement("div");
+  wrap.className = "selected-wrap";
+  wrap.append(label, makeCloseButton());
+  $("selectedSlot").replaceChildren(wrap);
+  loadTimers.push(setTimeout(() => {
+    label.querySelector(".battle-title").textContent = `Still waiting for battol #${id}...`;
+  }, 15000));
+  loadTimers.push(setTimeout(() => failDeepLink(`Timed out loading battol #${id}.`), 30000));
+}
+
+// A battle that can't be loaded: back to the list, with the message, and the parameter dropped.
+function failDeepLink(msg) {
+  exitSelected();
+  const url = new URL(location.href);
+  url.searchParams.delete(URL_PARAM);
+  history.replaceState(history.state, "", url);
+  showError(msg);
 }
 
 // The URL is the source of truth: back/forward and deep links both land here.
@@ -287,6 +409,8 @@ function applyURLState() {
 
 window.addEventListener("popstate", applyURLState);
 $("refreshBtn").addEventListener("click", () => loadBattleList());
+const deepLinkId = getURLBattleId();
+if (deepLinkId) showLoadingHeader(deepLinkId);
 loadBattleList();
 applyURLState();
 
@@ -300,21 +424,30 @@ function render(b) {
   $("step2").hidden = false;
   $("step3").hidden = false;
 
-  const btn = $("bitpackBtn");
+  const card = $("bitpackCard");
   const note = $("bitpackNote");
   if (!b.bitpack) {
+    card.hidden = true;
     note.textContent = "No bitpack listed for this battle.";
-    btn.hidden = true;
     return;
   }
+  card.hidden = false;
+  $("bitpackName").textContent = b.bitpack;
   // Released once the entry period has started (or the battle is marked done).
   const available = b.bitpackDone || (b.bitpackStart != null && Date.now() / 1000 >= b.bitpackStart);
-  note.textContent = available ? "" : "Available once the battle starts.";
-  btn.hidden = false;
-  btn.textContent = `Download Bitpack "${b.bitpack}"`;
-  btn.disabled = !available;
-  btn.className = available ? "" : "unavailable";
-  btn.onclick = () => window.open(BITPACK_URL(b.id, b.bitpack), "_blank", "noopener");
+  note.textContent = "";
+  $("bitpackTitle").textContent = available
+    ? "Download bitpack"
+    : "Download bitpack · Available once the battle starts.";
+  // The link goes to BotB's download page, so the user's own login does the fetch.
+  // Unreleased: no href, and the card is faded and inert (see .zip-card:not([href])).
+  if (available) {
+    card.href = BITPACK_URL(b.id, b.bitpack);
+    card.target = "_blank";
+    card.rel = "noopener";
+  } else {
+    card.removeAttribute("href");
+  }
 }
 
 // Builds the zip for a battle: a folder holding the template and a README.
@@ -352,3 +485,34 @@ async function prepareZipLink(b) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+// Animate the card's height whenever its content changes size (loading, list, selected).
+// The card's height is pinned to the old value, then transitions to the new one.
+(function animateCardHeight() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const card = document.querySelector(".app-card");
+  let last = card.offsetHeight;
+  let animating = false;
+  let timer = null;
+  new ResizeObserver(() => {
+    if (animating) return; // our own frames: ignore until the animation settles
+    const now = card.offsetHeight;
+    if (Math.abs(now - last) < 2) return;
+    const from = last;
+    last = now;
+    animating = true;
+    card.style.overflow = "hidden";
+    card.style.height = from + "px";
+    void card.offsetHeight; // commit the starting height before transitioning
+    card.style.transition = "height .45s cubic-bezier(.2, .8, .2, 1)";
+    card.style.height = now + "px";
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      card.style.transition = "";
+      card.style.height = "";
+      card.style.overflow = "";
+      animating = false;
+      last = card.offsetHeight; // catch any change made while animating
+    }, 480);
+  }).observe(card);
+})();

@@ -1,9 +1,17 @@
   [hidden] { display: none !important; } /* bullframe doesn't enforce this; the page toggles hidden a lot */
-  body { background: var(--bf-color-bg); padding: 1rem; }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 1rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    background: var(--bf-color-bg);
+  }
   .app-card {
-    width: 660px;
+    width: 768px; /* bullframe --bf-breakpoint-md */
     max-width: calc(100% - 2rem);
-    margin: 2rem auto;
+    margin: auto;
     padding: 2rem;
     box-sizing: border-box;
     background: var(--bf-color-surface);
@@ -107,27 +115,29 @@
   input.slot { cursor: text; }
   input.slot:focus { outline: 2px solid var(--bf-color-focus-ring); outline-offset: 0; }
   /* The paste slot is a fallback, so its label is faded. Typed text stays full strength. */
-  #urlButton { color: var(--bf-color-text-muted); }
-  #url::placeholder { color: var(--bf-color-text-muted); opacity: 1; }
-  #url { color: inherit; }
   .battle-btn { display: flex; align-items: center; gap: 1.2rem; }
   .battle-btn .thumb { width: 6rem; height: 6rem; flex: none; object-fit: cover; border-radius: .4rem; }
-  .battle-btn .meta { display: block; min-width: 0; }
+  .battle-btn .meta { display: block; flex: 1; min-width: 0; } /* grow to fill the button, so the paste input runs full width */
   .battle-btn .battle-title { display: block; overflow-wrap: anywhere; }
-  .battle-list small { display: block; color: var(--bf-color-text-muted); font-size: 1.4rem; margin-top: .25rem; }
+  .battle-btn small { display: block; color: var(--bf-color-text-muted); font-size: 1.4rem; margin-top: .25rem; }
   .muted { color: var(--bf-color-text-muted); font-size: 1.4rem; }
   .error { color: var(--bf-color-danger); }
-  .unavailable { opacity: .5; cursor: not-allowed; }
   code { word-break: break-all; }
 
 /* Selected mode: the chosen battle is the header; everything else steps aside. */
 #selectedSlot { margin-bottom: .75rem; }
 .selected-wrap { position: relative; }
-.selected-btn { margin: 0; pointer-events: none; }
+.selected-btn { margin: 0; pointer-events: none; cursor: default; }
+.selected-btn a { pointer-events: auto; }
+.selected-btn a.battle-title { color: var(--bf-color-primary); text-decoration: none; }
+.selected-btn a.battle-title:hover { text-decoration: underline; }
+.selected-btn small a { color: inherit; }
+.selected-btn small a:hover { text-decoration: underline; }
 .close-btn {
   position: absolute;
-  top: .6rem;
-  right: .6rem;
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%); /* straddles the right edge, centred vertically */
   width: 3.2rem;
   height: 3.2rem;
   padding: .4rem;
@@ -135,14 +145,14 @@
   align-items: center;
   justify-content: center;
   line-height: 0;
-  color: inherit;
+  color: var(--bf-color-danger);
   background: var(--bf-color-surface);
   border: 1px solid var(--bf-color-border);
   border-radius: 50%;
   cursor: pointer;
 }
 .close-btn svg { width: 1.6rem; height: 1.6rem; }
-.close-btn:hover { border-color: var(--bf-color-primary); color: var(--bf-color-primary); }
+.close-btn:hover { background: var(--bf-color-danger); color: var(--bf-color-surface); }
 body.battle-selected #urlSlot,
 body.battle-selected .list-head,
 body.battle-selected #battleList,
@@ -166,3 +176,110 @@ body.battle-selected #status { display: none; }
   box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
 }
 .credits a { color: inherit; }
+
+/* Loading placeholder: a dashed battle button with a question block that bonks out coins. */
+.placeholder { border-style: dashed; color: var(--bf-color-text-muted); cursor: default; pointer-events: none; }
+.qblock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f5b400;
+  /* corner screw holes: solid dark dots */
+  background-image:
+    radial-gradient(circle, #8a4b00 0 70%, transparent 72%),
+    radial-gradient(circle, #8a4b00 0 70%, transparent 72%),
+    radial-gradient(circle, #8a4b00 0 70%, transparent 72%),
+    radial-gradient(circle, #8a4b00 0 70%, transparent 72%);
+  background-size: .9rem .9rem;
+  background-repeat: no-repeat;
+  background-position: top .5rem left .5rem, top .5rem right .5rem, bottom .5rem left .5rem, bottom .5rem right .5rem;
+  border: .3rem solid #8a4b00;
+  border-radius: .3rem;
+  box-shadow: inset -.4rem -.4rem 0 #c07a00;
+  animation: bonk 1.2s ease-out infinite;
+}
+.qblock .q {
+  font: bold 3.2rem/1 monospace;
+  color: #fff3c4;
+  text-shadow: .2rem .2rem 0 #8a4b00;
+}
+.qblock .coin {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1.6rem;
+  height: 2.2rem;
+  margin-left: -.8rem;
+  background: #ffd800;
+  border: .2rem solid #8a4b00;
+  border-radius: 50%;
+  opacity: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: coin 1.2s ease-out infinite;
+}
+/* BotB's boon icon, cut from the site sprite sheet (icons-boons). */
+.boon-icon {
+  width: 12px;
+  height: 12px;
+  background: url("https://battleofthebits.com/styles/spriteshit/1790316470.png") -221px -974px no-repeat;
+  image-rendering: pixelated;
+}
+@keyframes bonk {
+  0%, 60%, 100% { transform: translateY(0); }
+  70%           { transform: translateY(-.8rem); }   /* the hit */
+  80%           { transform: translateY(0); }
+}
+@keyframes coin {
+  0%, 69%  { opacity: 0; transform: translateY(0); }
+  70%      { opacity: 1; transform: translateY(0); }
+  95%      { opacity: 1; transform: translateY(-7rem); }
+  100%     { opacity: 0; transform: translateY(-7.5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qblock, .qblock .coin { animation-duration: 3s; }
+}
+
+/* Hover: entries lift off the page, pick up a shadow and a primary border.
+   Uses the separate `translate` property so it doesn't fight the fly-in animation's transform. */
+.battle-list .battle-btn {
+  transition: translate .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.battle-list .battle-btn:hover,
+.battle-list .battle-btn:focus-visible {
+  translate: 0 -3px;
+  border-color: var(--bf-color-primary);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .18);
+}
+
+
+/* Paste dialog: a modal over the page with the URL input. */
+.paste-dialog {
+  width: min(92vw, 56rem);
+  padding: 0;
+  color: inherit;
+  background: var(--bf-color-surface);
+  border: 1px solid var(--bf-color-border);
+  border-radius: .75rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+}
+.paste-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.paste-body { padding: 2rem; }
+.paste-dialog .url-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: .8rem 1rem;
+  font: inherit;
+  font-size: 1.8rem;
+  color: inherit;
+  background: var(--bf-color-field-bg, var(--bf-color-surface));
+  border: 1px solid var(--bf-color-border);
+  border-radius: .5rem;
+}
+.paste-dialog .url-input:focus { outline: 2px solid var(--bf-color-focus-ring); outline-offset: 0; }
+.paste-dialog .url-input::placeholder { color: var(--bf-color-text-muted); opacity: 1; }
+.paste-dialog #pasteStatus { min-height: 2rem; margin: .8rem 0 1.2rem; }
+.paste-dialog #pasteStatus.error { color: var(--bf-color-danger); }
