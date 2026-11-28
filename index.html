@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotB NSF Kit</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.4; }
+  input[type=text] { width: 100%; padding: .5rem; font-size: 1rem; box-sizing: border-box; }
+  button { padding: .5rem 1rem; font-size: 1rem; margin-top: .5rem; }
+  .step { border-top: 1px solid #ccc; margin-top: 1.5rem; padding-top: 1rem; }
+  .muted { color: #666; font-size: .9rem; }
+  .error { color: #b00020; }
+  code { word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>BotB NSF Kit</h1>
+<p class="muted">Paste a Battle of the Bits XHB URL to get an NSF project folder.</p>
+
+<div class="step">
+  <h3>1. Battle URL</h3>
+  <input type="text" id="url" placeholder="https://battleofthebits.com/arena/Battle/11566/MainScreen/...">
+  <button id="lookup">Look up battle</button>
+  <div id="status" class="muted"></div>
+  <div id="details"></div>
+</div>
+
+<div class="step" id="step2" hidden>
+  <h3>2. Download the project zip</h3>
+  <p class="muted">Unzip it, then do step 3 into the new folder.</p>
+  <button id="download">Download zip</button>
+</div>
+
+<div class="step" id="step3" hidden>
+  <h3>3. Bitpack</h3>
+  <p id="bitpackNote" class="muted"></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const API_BATTLE = id => `https://battleofthebits.com/api/v1/battle/load/${id}`;
+const BITPACK_URL = (id, filename) =>
+  `https://battleofthebits.com/player/BitPackDonload/${id}/${encodeURIComponent(filename).replace(/%20/g, "+")}`;
+const TEMPLATE_B64 = "RmFtaVRyYWNrZXIgTW9kdWxlQAQAAFBBUkFNUwAAAAAAAAAAAAAGAAAAHQAAAAAFAAAAAAAAAAAAAAABAAAACAAAACAAAAAgAAAASU5GTwAAAAAAAAAAAAAAAAEAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASEVBREVSAAAAAAAAAAAAAAMAAAAUAAAAAE5ldyBzb25nAAAAAQACAAMABABJTlNUUlVNRU5UUwAAAAAABgAAADsBAAABAAAAAAAAAAEFAAAAAAAAAAAAAAAAAAAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAAAABGUkFNRVMAAAAAAAAAAAAAAwAAAB8AAAADAAAAAwAAAJYAAACAAAAAAAAAAAABAQEBAQICAgICUEFUVEVSTlMAAAAAAAAAAAUAAAAEAQAAAAAAAAAAAAAAAAAAAQAAAAAAAAAOAEAQAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAQBAi/wAAAAABAAAAAAAAAAEAAAAAAAAADgBAEAAAAAAAAAEAAAABAAAAAQAAAAAAAAAAAEAQIv8AAAAAAgAAAAAAAAABAAAAAAAAAA4AQBAAAAAAAAACAAAAAQAAAAEAAAAAAAAAAABAECL/AAAAAAMAAAAAAAAAAQAAAAAAAAAOAEAQAAAAAAAAAwAAAAEAAAABAAAAAAAAAAAAQBAi/wAAAAAEAAAAAAAAAAEAAAAAAAAADgBAEAAAAAAAAAQAAAABAAAAAQAAAAAAAAAAAEAQIv9FTkQ=";
+const XHB_TYPE = "3";
+const TEMPLATE_FORMAT = "nsf";
+
+const $ = id => document.getElementById(id);
+let battle = null;
+
+const MAX_TITLE_LEN = 100;
+
+// ASCII-only, no Windows-reserved characters, short enough for MAX_PATH.
+function sanitizeTitle(title) {
+  return String(title)
+    .normalize("NFKD")                     // café -> cafe + combining accent
+    .replace(/[^\x20-\x7E]/g, "")          // drop remaining non-ASCII and control chars
+    .replace(/[\\/:*?"<>|]/g, "")          // Windows-reserved characters
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_TITLE_LEN)
+    .replace(/[. ]+$/, "");                // no trailing dots or spaces
+}
+
+function folderName(b) {
+  const title = sanitizeTitle(b.title);
+  return `BotB #${b.id}${title ? " " + title : ""} (${b.format})`;
+}
+
+function battleIdFromUrl(text) {
+  const m = text.match(/\/Battle\/(\d+)/);
+  return m ? m[1] : null;
+}
+
+function bitpackFilename(b) {
+  const entry = (b.period_data || []).find(p => p.type === "entry") || (b.period_data || [])[0];
+  return entry && entry.bitpack ? entry.bitpack : null;
+}
+
+function showError(msg) {
+  $("status").className = "error";
+  $("status").textContent = msg;
+}
+
+$("lookup").addEventListener("click", async () => {
+  const id = battleIdFromUrl($("url").value.trim());
+  $("details").innerHTML = "";
+  $("step2").hidden = true;
+  $("step3").hidden = true;
+  if (!id) return showError("Couldn't find a battle ID in that URL.");
+
+  $("status").className = "muted";
+  $("status").textContent = "Looking up battle…";
+  try {
+    const res = await fetch(API_BATTLE(id));
+    const data = await res.json();
+    if (!data || !data.id) return showError("Battle not found.");
+    battle = { id: data.id, title: data.title, type: String(data.type), format: (data.format_tokens || [])[0] || "", bitpack: bitpackFilename(data) };
+    $("status").textContent = "";
+    render(battle);
+  } catch (e) {
+    showError("Couldn't reach the Battle of the Bits API: " + e.message);
+  }
+});
+
+function render(b) {
+  const warnings = [];
+  if (b.type !== XHB_TYPE) warnings.push("This isn't an XHB battle; this app only handles XHBs.");
+  if (b.format !== TEMPLATE_FORMAT) warnings.push(`Format "${b.format}" has no template yet; only NSF is supported.`);
+  $("details").innerHTML = `
+    <p><strong>${escapeHtml(folderName(b))}</strong></p>
+    ${warnings.map(w => `<p class="error">${escapeHtml(w)}</p>`).join("")}
+  `;
+  $("step2").hidden = false;
+  $("step3").hidden = false;
+  if (b.bitpack) {
+    const url = BITPACK_URL(b.id, b.bitpack);
+    $("bitpackNote").innerHTML =
+      `Expected file: <code>${escapeHtml(b.bitpack)}</code><br>` +
+      `<a href="${url}" target="_blank" rel="noopener">Download bitpack</a> (log in to BotB first). ` +
+      `It won't be available until the battle starts.`;
+  } else {
+    $("bitpackNote").textContent = "No bitpack listed for this battle.";
+  }
+}
+
+$("download").addEventListener("click", async () => {
+  if (!battle) return;
+  const name = folderName(battle);
+  const zip = new JSZip();
+  const folder = zip.folder(name);
+  const bytes = Uint8Array.from(atob(TEMPLATE_B64), c => c.charCodeAt(0));
+  folder.file("project.dnm", bytes);
+  const readme = [
+    `${battle.title}`,
+    `https://battleofthebits.com/arena/Battle/${battle.id}`,
+    "",
+    battle.bitpack
+      ? `Bitpack: ${battle.bitpack}\n${BITPACK_URL(battle.id, battle.bitpack)}`
+      : "Bitpack: none listed",
+    "",
+  ].join("\n");
+  folder.file("README.txt", readme);
+  const blob = await zip.generateAsync({ type: "blob" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}.zip`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+</script>
+</body>
+</html>
