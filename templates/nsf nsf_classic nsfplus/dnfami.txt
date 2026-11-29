@@ -1,0 +1,6 @@
+frame 0: blank with no op effect code
+frame 1: reset with full note stop, and cancel fade, glide, arp, and fine pitch
+
+
+0: --- -- - j00
+1- -- F A00 400 700 000 p80 300 100 200 V00

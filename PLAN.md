@@ -1,10 +1,10 @@
 # Plan
 
-Status and roadmap for battol-src-now. Last updated 2026-11-28, at release 0.4.0+1.
+Status and roadmap for battol-src-now. Last updated 2026-11-28, at release 0.5.0+1.
 
 ## Where we are
 
-- NSF template (1 of 110 formats)
+- Templates for 41 of 109 formats; the folder names in `templates/` say which formats get what
 - Battle list: current and upcoming majors and XHBs of any format, with status, countdown, host and formats
 - Selected battle: full format list; multi-round majors get a section per round with its own downloads
 - Zip download: folder per format for multi-format battles; notes where a template is missing
@@ -16,9 +16,8 @@ Status and roadmap for battol-src-now. Last updated 2026-11-28, at release 0.4.0
 
 ### More formats
 - [ ] Choose which formats come next
-- [ ] Allow a different project filename per format (`project.dnm` is hardcoded)
-- [ ] Add a template for each new format under `templates/<slug>/`
-- [ ] Decide whether `nsf_classic` and `nsfplus` can share the NSF template
+- [ ] Add a template folder for each new format
+- [ ] Give `wildchip` its own FL Studio template
 
 ### Downloads
 - [ ] Zip README: for majors, stop naming only the first format in the title line

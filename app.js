@@ -18,10 +18,11 @@ const mockDelay = data => new Promise(resolve => setTimeout(() => resolve(data),
 const MAJOR_TYPE = "0";
 const XHB_TYPE = "3";
 const SUPPORTED_TYPES = [MAJOR_TYPE, XHB_TYPE];
-// Each supported format has templates/<slug>/project.dnm
-const SUPPORTED_FORMATS = ["nsf"];
-const templateURL = slug => `templates/${slug}/project.dnm`;
-const hasTemplate = slug => SUPPORTED_FORMATS.includes(slug);
+// The folders under templates/ say which files each format gets. On the live site GitHub's API
+// lists them; in local development the dev server does.
+const LOCAL_DEV = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const TEMPLATE_TREE_URL = "https://api.github.com/repos/mattlohkamp/battol-src-now/git/trees/main?recursive=1";
+const TEMPLATE_CACHE_MS = 10 * 60 * 1000;
 
 const $ = id => document.getElementById(id);
 let battle = null;
@@ -199,6 +200,70 @@ async function cachedJSON(url, { valid, maxAge = () => CACHE_MS, fresh = false }
 // A battle that was already over when it was fetched can be kept much longer.
 const battleMaxAge = ({ at, data }) =>
   battleState(data, at / 1000)?.name === "completed" ? COMPLETED_CACHE_MS : CACHE_MS;
+
+// Works out each format's files from the repo's file list. A folder in templates/ is named for
+// one format, or for several separated by spaces. A format gets the files of its shared folders,
+// then those of its own folder on top. Returns a Map of format -> { files, clash }, where files
+// maps each path in the zip to a path in the repo, and clash is a path two shared folders both have.
+function templatesFromTree(tree) {
+  const found = [];
+  for (const { path, type } of tree) {
+    const parts = path.split("/");
+    if (type !== "blob" || parts[0] !== "templates" || parts.length < 3) continue;
+    // GitHub Pages doesn't serve names starting with "." or "_"
+    if (parts.some(p => p.startsWith(".") || p.startsWith("_"))) continue;
+    const names = parts[1].split(" ").filter(Boolean);
+    found.push({ path, names, zipPath: parts.slice(2).join("/") });
+  }
+  found.sort((a, b) => (a.names.length === 1) - (b.names.length === 1)); // own folders last
+
+  const formats = new Map();
+  for (const { path, names, zipPath } of found) {
+    for (const name of names) {
+      if (!formats.has(name)) formats.set(name, { files: new Map(), clash: null });
+      const format = formats.get(name);
+      if (names.length > 1 && format.files.has(zipPath)) format.clash = zipPath;
+      format.files.set(zipPath, path);
+    }
+  }
+  return formats;
+}
+
+// The files in a folder and its subfolders, read from the dev server's folder listing pages
+// (browser-sync --directory). A folder with an index.html shows that page instead of a listing.
+async function localTree(dir) {
+  const url = `${templateURL(dir)}/`;
+  const res = await fetch(url, { cache: "no-store", headers: { Accept: "text/html" } });
+  const page = new DOMParser().parseFromString(await res.text(), "text/html");
+  const links = [...page.querySelectorAll("a.icon")];
+  if (!res.ok || !links.some(a => a.title === "..")) {
+    throw new Error(`No folder listing for "${dir}". Run the site with .\\dev.`);
+  }
+  const found = await Promise.all(links.filter(a => a.title !== "..").map(a => {
+    const path = `${dir}/${a.title}`;
+    return a.classList.contains("icon-directory") ? localTree(path) : [{ path, type: "blob" }];
+  }));
+  return found.flat();
+}
+
+// The file list from GitHub is cached for a few minutes, since it allows 60 requests an hour.
+// If it can't be fetched, an older copy is used.
+async function gitHubTree() {
+  const valid = d => Array.isArray(d?.tree) && !d.truncated;
+  const entry = await cachedJSON(TEMPLATE_TREE_URL, { valid, maxAge: () => TEMPLATE_CACHE_MS })
+    .catch(() => null);
+  const data = valid(entry?.data) ? entry.data : readCache(TEMPLATE_TREE_URL)?.data;
+  if (!data) throw new Error("Couldn't get the template list from GitHub. Try again later.");
+  return data.tree;
+}
+
+let templateRequest = null; // shared by callers that ask while one is running
+function loadTemplates() {
+  templateRequest ??= (LOCAL_DEV ? localTree("templates") : gitHubTree())
+    .then(templatesFromTree)
+    .finally(() => { templateRequest = null; });
+  return templateRequest;
+}
 
 // One battle from the load API (or the mock). Resolves to null when there's no such battle.
 async function fetchBattle(id) {
@@ -540,8 +605,7 @@ function makeLegDownloads(leg, b) {
   body.className = "leg-body";
   const zip = makeCard("zip", "Download project zip");
   zip.banner.textContent = `${folderName(b)}.zip`;
-  zip.list.replaceChildren(...zipFileItems(b.formats));
-  zip.note.replaceChildren(...zipMissingNote(b.formats));
+  showZipContents(zip.list, zip.note, b.formats);
   body.append(zip.box);
 
   let refresh = () => {};
@@ -802,10 +866,24 @@ const deepLinkId = getURLBattleId();
 if (deepLinkId) showLoadingHeader(deepLinkId);
 applyURLState(); // loads the list too, unless a battle link goes straight to a battle
 
+// Fills in a zip card once the template list is in. `current` says whether the card still wants it.
+async function showZipContents(list, note, formats, current = () => true) {
+  let templates;
+  try {
+    templates = await loadTemplates();
+  } catch {
+    return; // building the zip reports the problem
+  }
+  if (!current()) return;
+  list.replaceChildren(...zipFileItems(formats, templates));
+  note.replaceChildren(...zipMissingNote(formats, templates));
+}
+
 // The files listed on a zip card. Several formats each have their own folder.
-function zipFileItems(formats) {
+function zipFileItems(formats, templates) {
   const multi = formats.length > 1;
-  const names = [...formats.filter(hasTemplate).map(f => (multi ? `${f}/project.dnm` : "project.dnm")), "README.txt"];
+  const files = formats.flatMap(f => [...(templates.get(f)?.files.keys() || [])].map(p => (multi ? `${f}/` : "") + p));
+  const names = [...files, "README.txt"];
   return names.map(name => {
     const li = document.createElement("li");
     li.textContent = name;
@@ -815,8 +893,8 @@ function zipFileItems(formats) {
 
 // The note that follows the files when formats have no template. Several are summed up in a
 // collapsed section that lists them all. Empty when every format has one.
-function zipMissingNote(formats) {
-  const missing = formats.filter(f => !hasTemplate(f));
+function zipMissingNote(formats, templates) {
+  const missing = formats.filter(f => !templates.has(f));
   if (!missing.length) return [];
   const others = missing.length - 1;
   if (!others) {
@@ -858,8 +936,9 @@ function render(b) {
   $("step3").hidden = multiLeg;
   if (multiLeg) return;
   $("zipName").textContent = `${folderName(b)}.zip`;
-  $("zipFiles").replaceChildren(...zipFileItems(b.formats));
-  $("zipNote").replaceChildren(...zipMissingNote(b.formats));
+  $("zipFiles").replaceChildren();
+  $("zipNote").replaceChildren();
+  showZipContents($("zipFiles"), $("zipNote"), b.formats, () => battle === b);
   prepareZipLink(b);
 
   const card = $("bitpackCard");
@@ -875,18 +954,24 @@ function render(b) {
   setBitpackLink(card, $("bitpackTitle"), b, isReleased(b.bitpackStart, b.bitpackDone), "battle");
 }
 
-// Builds the zip for a battle: a folder holding a README, plus the project template if there is one.
-// A battle with several formats gets a subfolder for each, holding that format's template.
+// Builds the zip for a battle: a folder holding a README, plus the format's template files if any.
+// A battle with several formats gets a subfolder for each, holding that format's files.
 // A format without a template gets a note instead: in the README, or in its subfolder's own README.
 const missingNote = f => `No project source files defined for format "${f}"`;
 
-async function addTemplate(folder, format) {
-  const res = await fetch(templateURL(format));
-  if (!res.ok) throw new Error(`Couldn't load the template for format "${format}".`);
-  folder.file("project.dnm", await res.arrayBuffer());
+const templateURL = path => path.split("/").map(encodeURIComponent).join("/");
+
+async function addTemplate(folder, format, { files, clash }) {
+  if (clash) throw new Error(`Two shared template folders for "${format}" both have "${clash}".`);
+  await Promise.all([...files].map(async ([zipPath, path]) => {
+    const res = await fetch(templateURL(path));
+    if (!res.ok) throw new Error(`Couldn't load "${path}" for format "${format}".`);
+    folder.file(zipPath, await res.arrayBuffer());
+  }));
 }
 
 async function buildZip(b) {
+  const templates = await loadTemplates();
   const zip = new JSZip();
   const folder = zip.folder(folderName(b));
   const hostProfile = `https://battleofthebits.com/barracks/Profile/${encodeURIComponent(b.host)}/`;
@@ -896,12 +981,12 @@ async function buildZip(b) {
   if (b.formats.length > 1) {
     for (const f of b.formats) {
       const sub = folder.folder(f);
-      if (hasTemplate(f)) await addTemplate(sub, f);
+      if (templates.has(f)) await addTemplate(sub, f, templates.get(f));
       else sub.file("README.txt", missingNote(f) + "\n");
     }
   } else {
     for (const f of b.formats) {
-      if (hasTemplate(f)) await addTemplate(folder, f);
+      if (templates.has(f)) await addTemplate(folder, f, templates.get(f));
       else lines.push(missingNote(f));
     }
   }

@@ -1,0 +1,32 @@
+famitracker arp effect code notes
+
+arpeggios are always higher relative to the root
+
+0 = 0 C (root)
+1 = 1 Db
+2 = 2 D (2nd)
+3 = 3 Eb (minor third)
+4 = 4 E (major third)
+5 = 5 F (4th)
+6 = 6 Gb (diminished 5th)
+7 = 7 G (perfect fifth)
+8 = 8 Ab
+9 = 9 A (6th)
+a = 10 Bb
+b = 11 B (7th)
+c = 12 C (8va / octave)
+d = 13 Db 
+e = 14 D (octave + 2nd)
+f = 15 Eb (octave + minor third)
+
+000 - arp off
+
+036 = diminished triad
+037 = minor triad
+047 = major triad
+058 = minor 4th 2nd inversion
+059 = major 4th 2nd inversion
+049 = relative minor triad 1st inversion
+09c = relative minor triad 2nd ivnersion sub low 3rd for 5th
+07f = triad w minor third lift
+07c = fifth + otctave

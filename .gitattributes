@@ -1,0 +1,2 @@
+# Ship template files exactly as saved (no line ending conversion).
+templates/** -text
