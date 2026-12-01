@@ -881,7 +881,67 @@ async function showZipContents(list, note, formats, current = () => true) {
   if (!current()) return;
   list.replaceChildren(...zipFileItems(formats, templates));
   note.replaceChildren(...zipMissingNote(formats, templates));
+  moreItems.set(list, makeMoreItem(list));
+  delete list.dataset.expanded;
+  fitFiles(list);
+  fileFitter.observe(list);
 }
+
+// A very long file list is cut to MAX_FILE_LINES, ending in a "+X more" button that shows the
+// rest. Lists only slightly over are left whole.
+const MAX_FILE_LINES = 10;
+const SPARE_FILE_LINES = 2;
+const moreItems = new WeakMap(); // file list -> the list item holding its button
+
+function makeMoreItem(list) {
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "zip-more";
+  button.addEventListener("click", e => {
+    e.preventDefault(); // it sits inside the card's link: don't download
+    list.dataset.expanded = "";
+    fitFiles(list);
+  });
+  item.append(button);
+  return item;
+}
+
+function fitFiles(list) {
+  const more = moreItems.get(list);
+  if (!more || !list.clientWidth) return; // not filled in, or not on screen
+  const items = [...list.children].filter(item => item !== more);
+  const lineHeight = parseFloat(getComputedStyle(list).lineHeight);
+  const tallerThan = lines => list.offsetHeight > (lines + .5) * lineHeight;
+  const show = count => {
+    items.forEach((item, i) => { item.hidden = i >= count; });
+    if (count === items.length) return more.remove();
+    more.firstChild.textContent = `+${items.length - count} more`;
+    list.append(more);
+  };
+  show(items.length);
+  if ("expanded" in list.dataset || !tallerThan(MAX_FILE_LINES + SPARE_FILE_LINES)) return;
+  // Search by halves for the most files that fit.
+  let low = 1;
+  let high = items.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    show(middle);
+    if (tallerThan(MAX_FILE_LINES)) high = middle - 1;
+    else low = middle;
+  }
+  show(low);
+}
+
+// Refits when a list's width changes, including when it first appears.
+const fittedListWidths = new WeakMap();
+const fileFitter = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (fittedListWidths.get(target) === target.clientWidth) continue; // only the height changed
+    fittedListWidths.set(target, target.clientWidth);
+    fitFiles(target);
+  }
+});
 
 // The files listed on a zip card. Several formats each have their own folder.
 function zipFileItems(formats, templates) {
