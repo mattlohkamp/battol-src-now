@@ -1,6 +1,6 @@
 # Plan
 
-Status and roadmap for battol-src-now. Last updated 2026-11-28, at release 0.5.0+1.
+Status and roadmap for battol-src-now. Last updated 2026-11-30, at release 0.6.0+1.
 
 ## Where we are
 
@@ -9,6 +9,7 @@ Status and roadmap for battol-src-now. Last updated 2026-11-28, at release 0.5.0
 - Selected battle: full format list; multi-round majors get a section per round with its own downloads
 - Zip download: folder per format for multi-format battles; notes where a template is missing
 - Bitpack links to BotB's download page once the battle or round starts
+- Majors and rounds without a bitpack link to the battle page for the prompt or rules
 - API caching, paste-a-URL dialog, `?battle-id=<id>` deep links, `?mock` mode
 - Hosted at the domain in `CNAME`
 

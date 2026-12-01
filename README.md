@@ -12,6 +12,7 @@ Makes a starter project for a [Battle of the Bits](https://battleofthebits.com) 
 
 - Current and upcoming majors and X Hour Battles, with countdowns in your local time
 - Multi-round majors get a zip and bitpack link for each round
+- No bitpack on a major? You get a link to the battle page for the prompt
 - Multi-format zips get a folder for each format
 
 ## Development

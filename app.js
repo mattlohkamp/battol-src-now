@@ -609,13 +609,17 @@ function makeLegDownloads(leg, b) {
   body.append(zip.box);
 
   let refresh = () => {};
-  if (b.bitpack) {
+  if (b.bitpack || b.type === MAJOR_TYPE) {
     const pack = makeCard("file", "Download bitpack");
     const name = document.createElement("li");
-    name.textContent = b.bitpack;
     pack.list.append(name);
-    refresh = () => setBitpackLink(pack.card, pack.banner, b, isReleased(leg.start, leg.done), "round");
-    refresh();
+    if (b.bitpack) {
+      name.textContent = b.bitpack;
+      refresh = () => setBitpackLink(pack.card, pack.banner, b, isReleased(leg.start, leg.done), "round");
+      refresh();
+    } else {
+      setPromptLink(pack.card, pack.banner, name, b);
+    }
     body.append(pack.box);
   } else {
     const note = document.createElement("p");
@@ -911,6 +915,25 @@ function zipMissingNote(formats, templates) {
   return [section];
 }
 
+// A major may give its prompt in the battle description, which the API doesn't include,
+// so without a bitpack, point to the page that has it.
+const promptURL = b => `${b.url}/InfoRules`;
+
+// Turns a bitpack card into that link, or back.
+function setCardKind(card, icon, label) {
+  card.setAttribute("aria-label", label);
+  card.querySelector("use").setAttribute("href", `icons.svg#${icon}`);
+}
+
+function setPromptLink(card, banner, item, b) {
+  setCardKind(card, "external", "Open battle page");
+  banner.textContent = "Battle page";
+  item.textContent = "Check the battle page for the prompt or rules.";
+  card.href = promptURL(b);
+  card.target = "_blank";
+  card.rel = "noopener";
+}
+
 // A bitpack is released once its period has started (or is marked done).
 const isReleased = (start, done) => !!done || (start != null && Date.now() / 1000 >= start);
 
@@ -943,14 +966,13 @@ function render(b) {
 
   const card = $("bitpackCard");
   const note = $("bitpackNote");
-  if (!b.bitpack) {
-    $("bitpackBox").hidden = true;
-    note.textContent = "No bitpack listed for this battle.";
-    return;
-  }
-  $("bitpackBox").hidden = false;
+  const prompt = !b.bitpack && b.type === MAJOR_TYPE;
+  $("bitpackBox").hidden = !b.bitpack && !prompt;
+  note.textContent = b.bitpack || prompt ? "" : "No bitpack listed for this battle.";
+  if (prompt) setPromptLink(card, $("bitpackTitle"), $("bitpackName"), b);
+  if (!b.bitpack) return;
+  setCardKind(card, "file", "Download bitpack");
   $("bitpackName").textContent = b.bitpack;
-  note.textContent = "";
   setBitpackLink(card, $("bitpackTitle"), b, isReleased(b.bitpackStart, b.bitpackDone), "battle");
 }
 
@@ -978,6 +1000,7 @@ async function buildZip(b) {
   const title = b.leg ? `${b.title} - ${b.leg}` : b.title;
   const lines = [b.url, `${title} (${b.format})`, `${b.host} ${hostProfile}`];
   if (b.bitpack) lines.push(`Bitpack: ${BITPACK_URL(b.id, b.bitpack)}`);
+  else if (b.type === MAJOR_TYPE) lines.push(`Check the battle page (${promptURL(b)}) for the prompt or rules.`);
   if (b.formats.length > 1) {
     for (const f of b.formats) {
       const sub = folder.folder(f);
