@@ -52,7 +52,9 @@ function formatSuffix(b) {
 function folderName(b) {
   const title = sanitizeTitle(b.title);
   const leg = b.leg ? ` - ${sanitizeTitle(b.leg)}` : ""; // one round of a multi-leg battle
-  return `BotB #${b.id} ${b.subtype}${title ? " " + title : ""}${leg}${formatSuffix(b)}`;
+  const suffix = formatSuffix(b);
+  const builtIn = title.endsWith(suffix.trim()); // e.g. advent days: "Day X (format)"
+  return `BotB #${b.id} ${b.subtype}${title ? " " + title : ""}${leg}${builtIn ? "" : suffix}`;
 }
 
 function battleIdFromUrl(text) {
@@ -1058,7 +1060,8 @@ async function buildZip(b) {
   const folder = zip.folder(folderName(b));
   const hostProfile = `https://battleofthebits.com/barracks/Profile/${encodeURIComponent(b.host)}/`;
   const title = b.leg ? `${b.title} - ${b.leg}` : b.title;
-  const lines = [b.url, `${title} (${b.format})`, `${b.host} ${hostProfile}`];
+  const tag = `(${b.format})`;
+  const lines = [b.url, title.endsWith(tag) ? title : `${title} ${tag}`, `${b.host} ${hostProfile}`];
   if (b.bitpack) lines.push(`Bitpack: ${BITPACK_URL(b.id, b.bitpack)}`);
   else if (b.type === MAJOR_TYPE) lines.push(`Check the battle page (${promptURL(b)}) for the prompt or rules.`);
   if (b.formats.length > 1) {
