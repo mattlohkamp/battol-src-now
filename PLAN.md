@@ -1,6 +1,6 @@
 # Plan
 
-Status and roadmap for battol-src-now. Last updated 2026-12-03, at release 0.8.0+1.
+Status and roadmap for battol-src-now. Last updated 2026-12-03, at release 0.9.0+1.
 
 ## Where we are
 
@@ -8,7 +8,7 @@ Status and roadmap for battol-src-now. Last updated 2026-12-03, at release 0.8.0
 - Battle list: current and upcoming majors and XHBs of any format, with status, countdown, host and formats
 - Selected battle: full format list; multi-round majors get a section per round with its own downloads
 - Zip download: folder per format for multi-format battles; notes where a template is missing
-- Download names and the zip README skip the `(format)` ending when the title already has it
+- Download names and the zip README skip the `(format)` ending when the title or round name already has it
 - Bitpack links to BotB's download page once the battle or round starts
 - Majors and rounds without a bitpack link to the battle page for the prompt or rules
 - Long zip file lists are cut to 10 lines, with a "+X more" link

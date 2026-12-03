@@ -53,7 +53,8 @@ function folderName(b) {
   const title = sanitizeTitle(b.title);
   const leg = b.leg ? ` - ${sanitizeTitle(b.leg)}` : ""; // one round of a multi-leg battle
   const suffix = formatSuffix(b);
-  const builtIn = title.endsWith(suffix.trim()); // e.g. advent days: "Day X (format)"
+  // Advent days are titled "Day X (format)"; Grand Prix rounds are named just "format".
+  const builtIn = title.endsWith(suffix.trim()) || leg.endsWith(suffix.trim()) || suffix === ` (${b.leg})`;
   return `BotB #${b.id} ${b.subtype}${title ? " " + title : ""}${leg}${builtIn ? "" : suffix}`;
 }
 
@@ -1061,7 +1062,7 @@ async function buildZip(b) {
   const hostProfile = `https://battleofthebits.com/barracks/Profile/${encodeURIComponent(b.host)}/`;
   const title = b.leg ? `${b.title} - ${b.leg}` : b.title;
   const tag = `(${b.format})`;
-  const lines = [b.url, title.endsWith(tag) ? title : `${title} ${tag}`, `${b.host} ${hostProfile}`];
+  const lines = [b.url, title.endsWith(tag) || b.leg === b.format ? title : `${title} ${tag}`, `${b.host} ${hostProfile}`];
   if (b.bitpack) lines.push(`Bitpack: ${BITPACK_URL(b.id, b.bitpack)}`);
   else if (b.type === MAJOR_TYPE) lines.push(`Check the battle page (${promptURL(b)}) for the prompt or rules.`);
   if (b.formats.length > 1) {
