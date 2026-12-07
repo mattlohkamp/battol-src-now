@@ -1,10 +1,10 @@
 # Plan
 
-Status and roadmap for battol-src-now. Last updated 2026-12-07, at release 0.10.0+1.
+Status and roadmap for battol-src-now. Last updated 2026-12-07, at release 0.11.0+1.
 
 ## Where we are
 
-- Templates for 43 of 109 formats; the folder names in `templates/` say which formats get what
+- Templates for 57 of 109 formats; the folder names in `templates/` say which formats get what
 - Battle list: current and upcoming majors and XHBs of any format, with status, countdown, host and formats
 - Selected battle: full format list; multi-round majors get a section per round with its own downloads
 - Zip download: folder per format for multi-format battles; notes where a template is missing

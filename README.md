@@ -6,7 +6,7 @@ Makes a starter project for a [Battle of the Bits](https://battleofthebits.com) 
 
 **Output:** a zip with a project file, README, and the bitpack link (botbr must donload the bitpack themselves)
 
-**Formats supported so far (43 of 109):** 0cc, allgear, aym, bespoke, chipbattle_art, deflemask, fakebit, famiplus, famistudio, famitracker, furnace, gameboy, html, html5, liveplay, mariopaint, mariopantse, midi, moai, mod04k, mod08k, mod12k, mod16k, mod24k, mod32k, mod48k, mod64k, mptm, nexxt, nsf, nsf_classic, nsfplus, osctet, plaintext, remix, s3xmodit, sgen, spc, sunvox, vcv_rack, vgm, vocal, wildchip
+**Formats supported so far (57 of 109):** 0cc, allgear, amigamod, ansi, ascii, aym, bespoke, chipbattle_art, clipnote, deflemask, draw, fakebit, famiplus, famistudio, famitracker, furnace, gamebattle_art, gameboy, html, html5, liveplay, mariopaint, mariopantse, midi, mixbattle_art, moai, mod04k, mod08k, mod12k, mod16k, mod24k, mod32k, mod48k, mod64k, mptm, nexxt, nsf, nsf_classic, nsfplus, osctet, photo, photomash, pixel, plaintext, remix, s3xmodit, sgen, spc, sunvox, svg, teletext, vcv_rack, vgm, visualbattle_art, visuall, vocal, wildchip
 
 ## Features
 

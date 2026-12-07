@@ -1,0 +1,6 @@
+450px - full battle entry preview
+130px - battle cover art
+120px
+150px
+64px
+48px - common thumbnail res
