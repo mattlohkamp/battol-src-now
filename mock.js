@@ -8,6 +8,31 @@ const MOCK_BATTLES = (() => {
   const art = sub => `https://battleofthebits.com/disk/debris/${cover[sub]}`;
   const battle = (id, title, host, formats, period, subtypeHours, start, bitpack, done) => {
     const end = start + subtypeHours * H;
+    const stamp = t => new Date(t * 1000).toISOString().slice(0, 19).replace("T", " ");
+    // Upcoming battles (period "warmup") come with no periods and no bitpack, only the start
+    // as seconds from now. Others carry their periods, with the current one repeated alongside.
+    if (period === "warmup") {
+      return {
+        id: String(id),
+        title,
+        type: "3",
+        format_tokens: formats,
+        hosts_names: host,
+        period,
+        period_count: 1,
+        period_visible_count: 0,
+        period_current: [],
+        period_data: [],
+        period_end: stamp(start),
+        period_end_seconds: start - now,
+        cover_art_url: art(subtypeHours === 1 ? "OHB" : subtypeHours === 2 ? "2HB" : subtypeHours === 4 ? "4HB" : "OHB"),
+        url: `https://battleofthebits.com/arena/Battle/${id}`,
+        start: stamp(start),
+        end: stamp(end),
+        entry_count: "0",
+      };
+    }
+    const data = [{ type: "entry", start, end, tally: end + 24 * H, bitpack, done }];
     return {
       id: String(id),
       title,
@@ -17,9 +42,13 @@ const MOCK_BATTLES = (() => {
       period,
       cover_art_url: art(subtypeHours === 1 ? "OHB" : subtypeHours === 2 ? "2HB" : subtypeHours === 4 ? "4HB" : "OHB"),
       url: `https://battleofthebits.com/arena/Battle/${id}`,
-      start: new Date(start * 1000).toISOString().slice(0, 19).replace("T", " "),
-      end: new Date(end * 1000).toISOString().slice(0, 19).replace("T", " "),
-      period_data: [{ type: "entry", start, end, tally: end + 24 * H, bitpack, done }],
+      start: stamp(start),
+      end: stamp(end),
+      entry_count: period === "entry" ? "7" : period === "vote" ? "23" : "0",
+      period_count: 1,
+      period_visible_count: 1,
+      period_current: data[0],
+      period_data: data,
     };
   };
   // A major: weeks long, many formats, no bitpack.
@@ -78,13 +107,18 @@ const MOCK_BATTLES = (() => {
     // open to entries now (1 hour window)
     battle(90001, "Pixel Ferry Crossing", "chillx-95", ["nsf"], "entry", 1, now - 0.5 * H, "XHB90001 pixel ferry crossing.it", false),
     // upcoming (2 hour window, starts in 2 hours, bitpack not released)
-    battle(90002, "Dungeon Drum Loop", "puke7", ["nsf", "nsfplus"], "warmup", 2, now + 2 * H, "XHB90002 dungeon drum loop.it", false),
+    battle(90002, "Dungeon Drum Loop", "puke7", ["nsf", "nsfplus"], "warmup", 2, now + 2 * H, undefined, false),
+    // an upcoming major (an advent calendar before it starts): no rounds or formats revealed yet
+    {
+      ...battle(90011, "Mock Advent Calendar", "kleeder", [], "warmup", 24, now + 3 * D, undefined, false),
+      type: "0",
+    },
     // voting now (4 hour window that finished entries an hour ago)
     battle(90003, "Sunset Over Pachinko", "Lasertooth", ["nsf"], "vote", 4, now - 5 * H, "XHB90003 sunset over pachinko.it", true),
     // open to entries now, odd length: falls back to XHB
     battle(90004, "Ambient Kitchen Sink", "kleeder", ["nsf"], "entry", 5, now - 1 * H, "XHB90004 ambient kitchen sink.it", false),
     // upcoming 1 hour battle
-    battle(90005, "Brave Little Tuba", "mirageofher", ["nsf"], "warmup", 1, now + 6 * H, "XHB90005 brave little tuba.it", false),
+    battle(90005, "Brave Little Tuba", "mirageofher", ["nsf"], "warmup", 1, now + 6 * H, undefined, false),
     // a format with no project template
     battle(90006, "Handheld Lullaby", "Prestune", ["lsdj"], "entry", 2, now - 0.5 * H, "XHB90006 handheld lullaby.txt", false),
   ];

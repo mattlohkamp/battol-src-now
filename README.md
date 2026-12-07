@@ -14,6 +14,7 @@ Makes a starter project for a [Battle of the Bits](https://battleofthebits.com) 
 - Multi-round majors get a zip and bitpack link for each round
 - No bitpack on a major? You get a link to the battle page for the prompt
 - Multi-format zips get a folder for each format
+- Finished battles show the winners, tin cans and shadow cans for each format
 
 ## Development
 

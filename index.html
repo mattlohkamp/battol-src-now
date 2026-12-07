@@ -11,6 +11,10 @@
 <script>if (new URLSearchParams(location.search).has("battle-id")) document.body.classList.add("battle-selected");</script>
 <main class="app-card">
   <div id="selectedSlot"></div>
+  <div class="step awards" id="awardsBox" hidden>
+    <h3>Awards</h3>
+    <ul id="awardsList" class="results"></ul>
+  </div>
   <ol id="legs" class="legs" aria-label="Rounds"></ol>
 
 <div class="step">
@@ -38,6 +42,12 @@
     </div>
   </dialog>
   <div id="battleList" class="battle-list muted">Loading battles…</div>
+</div>
+
+<div class="step" id="stepResults" hidden>
+  <h3 id="resultsTitle">Results</h3>
+  <ul id="resultsList" class="results"></ul>
+  <p id="resultsStatus" class="muted" aria-live="polite"></p>
 </div>
 
 <div class="step" id="step2" hidden>
@@ -69,9 +79,7 @@
 </main>
 
 <footer class="credits">
-  built with <a href="https://bullframecss.marcopontili.com" target="_blank" rel="noopener">bullframe.css</a>
-  · <a href="https://stuk.github.io/jszip/" target="_blank" rel="noopener">JSZip</a>
-  · battle data and icons from <a href="https://battleofthebits.com" target="_blank" rel="noopener">Battle of the Bits</a>
+  battle data and icons from <a href="https://battleofthebits.com" target="_blank" rel="noopener">Battle of the Bits</a>
   · blame <a href="https://battleofthebits.com/barracks/Profile/blockblockblock/" target="_blank" rel="noopener">blockblockblock</a>
 </footer>
 

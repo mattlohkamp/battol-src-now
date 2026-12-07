@@ -2,7 +2,7 @@
   body {
     min-height: 100vh;
     margin: 0;
-    padding: 1rem;
+    padding: 1rem 1rem 4.4rem; /* room under the card for the fixed credits tag: .75rem each side of it */
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -188,7 +188,8 @@ body.battle-selected #status { display: none; }
 
 /* Rounds of a multi-leg battle, under the selected header. */
 .legs { margin: 0; padding: 0; list-style: none; }
-.legs:not(:empty) { margin: 1rem 0 1.5rem; }
+.legs:not(:empty) { margin: 1rem 0 0; }
+.leg:last-child { margin-bottom: 0; } /* the card's own padding is the gap below */
 .leg { margin: 0 0 .5rem; border: 1px solid var(--bf-color-border); border-radius: .5rem; }
 .leg details { margin: 0; padding: 0; border: 0; }
 /* :first-of-type outranks bullframe, which otherwise makes the summary a list item and undoes the flex row. */
@@ -331,5 +332,33 @@ body.battle-selected #status { display: none; }
 }
 .paste-dialog .url-input:focus { outline: 2px solid var(--bf-color-focus-ring); outline-offset: 0; }
 .paste-dialog .url-input::placeholder { color: var(--bf-color-text-muted); opacity: 1; }
-.paste-dialog #pasteStatus { min-height: 2rem; margin: .8rem 0 1.2rem; }
+.paste-dialog #pasteStatus { margin: .8rem 0 0; }
+.paste-dialog #pasteStatus:empty { display: none; } /* no message, no gap under the input */
 .paste-dialog #pasteStatus.error { color: var(--bf-color-danger); }
+
+/* Results of a finished battle: per format, its entries and medals. */
+.results { margin: 0; padding: 0; list-style: none; }
+.result { margin: 0 0 .5rem; padding: .8rem 1.2rem; border: 1px solid var(--bf-color-border); border-radius: .5rem; background: var(--bf-color-surface); }
+.result-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1.2rem; font-size: 1.8rem; }
+.result-count { color: var(--bf-color-text-muted); font-size: 1.4rem; white-space: nowrap; }
+.result-medals { margin: .4rem 0 0; padding: 0; list-style: none; font-size: 1.5rem; }
+.result-medals:empty { display: none; }
+.result-medals li { margin: .2rem 0; overflow-wrap: anywhere; }
+.result-medals .by { color: var(--bf-color-text-muted); }
+.awards { margin: 1rem 0 1.5rem; }
+.results.loading .result-count { opacity: .6; }
+.shadow-can { filter: brightness(0); cursor: help; } /* the tin can, all black */
+.bitpack-line, .leg-bitpack { margin-top: .3rem; font-size: 1.4rem; color: var(--bf-color-text-muted); overflow-wrap: anywhere; }
+.leg-bitpack { flex-basis: 100%; margin: 0; }
+.inline-icon { width: 1.6rem; height: 1.6rem; vertical-align: -.25rem; color: var(--bf-color-primary); }
+/* Each award is a card with its name in a colored bar across the top, like the download cards. */
+.awards .result { padding: 0; overflow: hidden; }
+.awards .result-head { padding: .6rem 1.2rem; font-weight: bold; color: var(--bf-color-on-primary); background: var(--bf-color-primary); }
+.awards .result-medals { margin: 0; padding: .6rem 1.2rem .8rem; }
+/* Inside a round's section the results sit on the section's own card. */
+.results.bare .result { margin: 0 0 .5rem; padding: 0; border: 0; background: none; }
+.results.bare .result-medals { margin-top: .3rem; }
+.results.single .result-head { display: none; }
+.results.single .result-medals { margin-top: 0; }
+.results.bare { padding-left: 2rem; } /* the section body has 1rem; with this the list lines up with the round's name (3rem) */
+.leg-count { margin-left: .8rem; font-size: 1.4rem; white-space: nowrap; color: var(--bf-color-text-muted); }
