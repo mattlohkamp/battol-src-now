@@ -1,0 +1,46 @@
+/* Page size: comment out the one in use and uncomment the one you want. */
+
+/* A4 */
+@page { size: 210mm 297mm; } .page { width: 210mm; min-height: 297mm; }
+
+/* A4 landscape */
+/* @page { size: 297mm 210mm; } .page { width: 297mm; min-height: 210mm; } */
+
+/* A5 */
+/* @page { size: 148mm 210mm; } .page { width: 148mm; min-height: 210mm; } */
+
+/* A5 landscape */
+/* @page { size: 210mm 148mm; } .page { width: 210mm; min-height: 148mm; } */
+
+/* Letter */
+/* @page { size: 8.5in 11in; } .page { width: 8.5in; min-height: 11in; } */
+
+/* Letter landscape */
+/* @page { size: 11in 8.5in; } .page { width: 11in; min-height: 8.5in; } */
+
+@page { margin: 0; }
+
+/* Your own fonts: put the file in this folder and use it below.
+@font-face { font-family: "My Font"; src: url("myfont.ttf"); } */
+body { margin: 0; font: 12pt/1.5 Georgia, serif; color: #000; }
+
+.page {
+  position: relative; /* so anything with position: absolute is placed from the page's corner */
+  box-sizing: border-box;
+  padding: 20mm;
+  break-after: page;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone; /* keeps the margins when a page runs over */
+  background: #fff;
+  print-color-adjust: exact; /* print background colors and images too */
+}
+.page:last-child { break-after: auto; }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
+p { margin: 0 0 1em; }
+img { max-width: 100%; }
+
+/* Only in the browser, not in the PDF */
+@media screen {
+  body { background: #777; }
+  .page { margin: 10mm auto; }
+}

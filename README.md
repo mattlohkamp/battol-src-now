@@ -6,7 +6,7 @@ Makes a starter project for a [Battle of the Bits](https://battleofthebits.com) 
 
 **Output:** a zip with a project file, README, and the bitpack link (botbr must donload the bitpack themselves)
 
-**Formats supported so far (60 of 109):** 0cc, allgear, amigamod, ansi, ascii, aym, bespoke, channelf, chipbattle_art, clipnote, deflemask, draw, fakebit, famiplus, famistudio, famitracker, furnace, gamebattle_art, gameboy, html, html5, liveplay, mariopaint, mariopantse, midi, mixbattle_art, moai, mod04k, mod08k, mod12k, mod16k, mod24k, mod32k, mod48k, mod64k, mptm, nexxt, nsf, nsf_classic, nsfplus, orcapilot, osctet, photo, photomash, pixel, plaintext, remix, s3xmodit, sgen, sid, spc, sunvox, svg, teletext, vcv_rack, vgm, visualbattle_art, visuall, vocal, wildchip
+**Formats supported so far (61 of 109):** 0cc, allgear, amigamod, ansi, ascii, aym, bespoke, channelf, chipbattle_art, clipnote, deflemask, draw, fakebit, famiplus, famistudio, famitracker, furnace, gamebattle_art, gameboy, html, html5, liveplay, mariopaint, mariopantse, midi, mixbattle_art, moai, mod04k, mod08k, mod12k, mod16k, mod24k, mod32k, mod48k, mod64k, mptm, nexxt, nsf, nsf_classic, nsfplus, orcapilot, osctet, pdf, photo, photomash, pixel, plaintext, remix, s3xmodit, sgen, sid, spc, sunvox, svg, teletext, vcv_rack, vgm, visualbattle_art, visuall, vocal, wildchip
 
 ## Features
 
