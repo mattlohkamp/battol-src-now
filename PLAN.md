@@ -1,10 +1,10 @@
 # Plan
 
-Status and roadmap for battol-src-now. Last updated 2026-12-07, at release 0.11.0+1.
+Status and roadmap for battol-src-now. Last updated 2026-12-24, at release 0.12.0+1.
 
 ## Where we are
 
-- Templates for 57 of 109 formats; the folder names in `templates/` say which formats get what
+- Templates for 59 of 109 formats; the folder names in `templates/` say which formats get what
 - Battle list: current and upcoming majors and XHBs of any format, with status, countdown, host and formats
 - Selected battle: full format list; multi-round majors get a section per round with its own downloads
 - Zip download: folder per format for multi-format battles; notes where a template is missing
@@ -13,6 +13,7 @@ Status and roadmap for battol-src-now. Last updated 2026-12-07, at release 0.11.
 - Bitpack links to BotB's download page once the battle or round starts
 - Zip and big bitpack card only for upcoming and open battles and rounds; once entries close, the bitpack is a small link in the header
 - Finished battles list results per format (entries, gold/silver/bronze, tin cans, shadow cans), with special awards on top; rounds hold their own formats
+- Rounds that have closed while the battle still runs are plain rows with their bitpack link; they open up again once there are results
 - Entry counts on battles and rounds ("so far" while open); the list shows upcoming first, voting last
 - Majors and rounds without a bitpack link to the battle page for the prompt or rules
 - Long zip file lists are cut to 10 lines, with a "+X more" link

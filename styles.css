@@ -193,7 +193,8 @@ body.battle-selected #status { display: none; }
 .leg { margin: 0 0 .5rem; border: 1px solid var(--bf-color-border); border-radius: .5rem; }
 .leg details { margin: 0; padding: 0; border: 0; }
 /* :first-of-type outranks bullframe, which otherwise makes the summary a list item and undoes the flex row. */
-.leg > details > summary:first-of-type { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.2rem; margin: 0; padding: .6rem 1rem .6rem 3rem; font-weight: normal; word-break: normal; list-style: none; cursor: pointer; }
+.leg > details > summary:first-of-type, .leg > .leg-closed { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.2rem; margin: 0; padding: .6rem 1rem .6rem 3rem; font-weight: normal; word-break: normal; list-style: none; cursor: pointer; }
+.leg > .leg-closed { cursor: default; }
 .leg > details > summary::-webkit-details-marker { display: none; }
 .leg > details > summary::before { content: "\25B8"; position: absolute; top: 50%; translate: 0 -50%; left: 1rem; font-size: 1.8rem; color: var(--bf-color-text-muted); }
 .leg > details[open] > summary::before { content: "\25BE"; }

@@ -665,11 +665,7 @@ function makeLegDownloads(leg, b) {
     body.append(zip.box);
   }
 
-  if (past) {
-    const rows = makeResultsList(b.formats, b.knownCounts, true); // medals are filled in by showResults once the battle is over
-    if (!b.completed) rows.classList.remove("loading");
-    body.append(rows);
-  }
+  if (past && b.completed) body.append(makeResultsList(b.formats, b.knownCounts, true)); // showResults fills in the medals
 
   let refresh = () => {};
   if (past) {
@@ -717,7 +713,8 @@ function makeLegDownloads(leg, b) {
 
 // A collapsible section per leg: its name tagged with its formats, then its time; inside, its
 // downloads. Formats that don't fit beside the name drop to their own line, as in the header.
-// A leg that's open for entries starts expanded.
+// A leg that's open for entries starts expanded. One that has closed while the battle still runs has
+// nothing inside until there are results, so it's a plain row.
 function makeLeg(leg, number, keepMidnight) {
   const el = document.createElement("li");
   el.className = `leg leg-${legState(leg)}`;
@@ -748,16 +745,22 @@ function makeLeg(leg, number, keepMidnight) {
     return legLabel(leg, keepMidnight);
   });
 
-  const section = document.createElement("details");
-  const summary = document.createElement("summary");
+  const closed = legState(leg) === "past" && !battle.completed;
+  const summary = document.createElement(closed ? "div" : "summary");
   summary.append(title, line);
   if (legState(leg) === "past" && leg.bitpack) {
     summary.insertAdjacentHTML("beforeend", bitpackLinkHTML(battle.id, leg.bitpack, "leg-bitpack"));
   }
-  section.append(summary, downloads.body);
-  section.addEventListener("toggle", () => { if (section.open) downloads.prepare(); });
-  section.open = legState(leg) === "current";
-  el.append(section);
+  if (closed) {
+    summary.className = "leg-closed";
+    el.append(summary);
+  } else {
+    const section = document.createElement("details");
+    section.append(summary, downloads.body);
+    section.addEventListener("toggle", () => { if (section.open) downloads.prepare(); });
+    section.open = legState(leg) === "current";
+    el.append(section);
+  }
   formatFitter.observe(title);
   return el;
 }
