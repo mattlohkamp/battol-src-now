@@ -1,0 +1,12 @@
+# SysEx for your song. Used live by syxg50_sysex.dll and for the export by "Add XG SysEx.exe".
+# One message per line, in hex. Save the file and the change is heard in FL Studio right away.
+# This file is shared by every project that uses the kit. Prefer the knobs on XG GLOBAL where you can.
+# (Optional) if syxg50.dll is not in this folder, remove the # and give its full path here:
+#synth=C:\path\to\syxg50.dll
+
+F0 43 10 4C 00 00 7E 00 F7      # XG System On (keep first; only sent when the plugin loads)
+
+F0 43 10 4C 02 01 00 01 00 F7   # Reverb type:    01 00 Hall 1
+F0 43 10 4C 02 01 20 41 00 F7   # Chorus type:    41 00 Chorus 1
+F0 43 10 4C 02 01 40 05 00 F7   # Variation type: 05 00 Delay LCR
+F0 43 10 4C 02 01 5A 01 F7      # Variation as a send, so the Variation send knob (CC94) works on every part

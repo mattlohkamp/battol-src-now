@@ -1,0 +1,110 @@
+Values for the effect knobs on XG GLOBAL. The XG PANEL window shows the names as you turn them.
+
+FX Reverb type (CC20)
+    0  as set in xg-setup.txt
+    1  Off
+    2  Hall 1
+    3  Hall 2
+    4  Room 1
+    5  Room 2
+    6  Room 3
+    7  Stage 1
+    8  Stage 2
+    9  Plate
+   10  White Room
+   11  Tunnel
+   12  Basement
+
+FX Chorus type (CC21)
+    0  as set in xg-setup.txt
+    1  Off
+    2  Chorus 1
+    3  Chorus 2
+    4  Chorus 3
+    5  Chorus 4
+    6  Celeste 1
+    7  Celeste 2
+    8  Celeste 3
+    9  Celeste 4
+   10  Flanger 1
+   11  Flanger 2
+   12  Flanger 3
+
+FX Variation type (CC22)
+    0  as set in xg-setup.txt
+    1  Off
+    2  Delay LCR
+    3  Delay LR
+    4  Echo
+    5  Cross Delay
+    6  Early Ref 1
+    7  Early Ref 2
+    8  Gate Reverb
+    9  Reverse Gate
+   10  Hall 1
+   11  Hall 2
+   12  Room 1
+   13  Room 2
+   14  Room 3
+   15  Stage 1
+   16  Stage 2
+   17  Plate
+   18  Karaoke 1
+   19  Karaoke 2
+   20  Karaoke 3
+   21  Chorus 1
+   22  Chorus 2
+   23  Chorus 3
+   24  Chorus 4
+   25  Celeste 1
+   26  Celeste 2
+   27  Celeste 3
+   28  Celeste 4
+   29  Flanger 1
+   30  Flanger 2
+   31  Flanger 3
+   32  Symphonic
+   33  Rotary Speaker
+   34  Tremolo
+   35  Auto Pan
+   36  Phaser 1
+   37  Phaser 2
+   38  Distortion
+   39  Overdrive
+   40  Amp Simulator
+   41  3-Band EQ
+   42  2-Band EQ
+   43  Auto Wah
+
+FX Reverb / Chorus / Variation level (CC24 / 25 / 26)   64 = normal
+FX Variation to reverb (CC27)  0 = none; sends the variation effect into the reverb
+
+FX Reverb time (CC23), in seconds. The real tail measures about 15-25% shorter than the label.
+    0  the reverb type's own time
+    1 =  0.3s     2 =  0.4s     3 =  0.5s     4 =  0.6s     5 =  0.7s     6 =  0.8s
+    7 =  0.9s     8 =  1.0s     9 =  1.1s    10 =  1.2s    11 =  1.3s    12 =  1.4s
+   13 =  1.5s    14 =  1.6s    15 =  1.7s    16 =  1.8s    17 =  1.9s    18 =  2.0s
+   19 =  2.1s    20 =  2.2s    21 =  2.3s    22 =  2.4s    23 =  2.5s    24 =  2.6s
+   25 =  2.7s    26 =  2.8s    27 =  2.9s    28 =  3.0s    29 =  3.1s    30 =  3.2s
+   31 =  3.3s    32 =  3.4s    33 =  3.5s    34 =  3.6s    35 =  3.7s    36 =  3.8s
+   37 =  3.9s    38 =  4.0s    39 =  4.1s    40 =  4.2s    41 =  4.3s    42 =  4.4s
+   43 =  4.5s    44 =  4.6s    45 =  4.7s    46 =  4.8s    47 =  4.9s    48 =  5.0s
+   49 =  5.5s    50 =  6.0s    51 =  6.5s    52 =  7.0s    53 =  7.5s    54 =  8.0s
+   55 =  8.5s    56 =  9.0s    57 =  9.5s    58 = 10.0s    59 = 11.0s    60 = 12.0s
+   61 = 13.0s    62 = 14.0s    63 = 15.0s    64 = 16.0s    65 = 17.0s    66 = 18.0s
+   67 = 19.0s    68 = 20.0s    69 = 25.0s    70 = 30.0s
+
+VARIATION SETTINGS (XG GLOBAL). 0 = the effect's own setting.
+Var insert part (CC28)   0 = send: every part uses its own Variation send knob.
+                         1-16 = insert: only that part goes through the effect, and the send knobs do nothing.
+Var time/speed (CC29)    Delays: value x 5 ms (43 = 215 ms). Echo and Cross Delay stop at 355 ms (71).
+                         Chorus, Flanger, Tremolo, Phaser, Rotary, Auto Pan, Auto Wah: LFO speed.
+                         Halls, Rooms and other reverbs: length. Gate Reverb, Early Ref: pre-delay.
+Var feedback (CC30)      Delays, Chorus, Flanger, Phaser, Gate Reverb. Auto Wah: resonance.
+Var depth/drive (CC31)   Distortion, Overdrive, Amp Simulator: drive. LFO effects: depth.
+Var tone (CC85)          Higher = brighter. Delays, Distortion, Overdrive, Amp Simulator, Gate Reverb, Auto Wah.
+Var wet (CC86)           1 = dry, 127 = effect only.
+XG PANEL shows "not used" where an effect has no such setting.
+
+ON EACH PART (page 2): Vibrato rate/depth/delay (CC76/77/78, 64 = normal), Portamento on (CC65, 64 or more = on)
+and Portamento time (CC5).

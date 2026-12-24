@@ -1,0 +1,4 @@
+Built with Zig 0.17.1:
+zig cc -O2 -s -shared -target x86-windows-gnu shim.c -o syxg50_sysex.dll
+zig cc -O2 -s -shared -target x86-windows-gnu panel.c -lgdi32 -luser32 -o xg_panel.dll
+zig cc -O2 -s -target x86-windows-gnu addsysex.c -lshell32 -o "Add XG SysEx.exe"
