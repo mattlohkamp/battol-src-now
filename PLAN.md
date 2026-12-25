@@ -20,6 +20,16 @@ Status and roadmap for battol-src-now. Last updated 2026-12-24, at release 0.17.
 - API caching, paste-a-URL dialog, `?battle-id=<id>` deep links, `?mock` mode
 - Hosted at the domain in `CNAME`
 
+## Releasing
+
+Every release gets a tag. 0.10 to 0.16 went out without one and were tagged afterwards, so don't just copy the last release.
+
+1. Set the new number in `VERSION` and at the top of this file, and update the format count here and in the README
+2. Commit everything, new and changed templates included, as `Release X.Y.Z+1`, with what changed in the message
+3. Tag that commit: `git tag -a vX.Y.Z+1 -m "X.Y.Z+1"`
+4. Push both together: `git push --atomic origin main vX.Y.Z+1`
+5. Check that `git ls-remote --tags origin` lists the new tag, and that `/VERSION` on the live site shows the new number (it takes a minute or so)
+
 ## Roadmap (not yet prioritized)
 
 ### More formats
