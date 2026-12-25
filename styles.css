@@ -78,32 +78,22 @@
     height: 1.8rem;
     margin-right: .4rem;
     vertical-align: -.4rem;
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-  }
-    display: block;
-    padding: 1.2rem 1.5rem;
-    color: inherit;
-    text-decoration: none;
-    border-bottom: 1px solid var(--bf-color-border);
+    object-fit: contain;
   }
   .nowrap { white-space: nowrap; } /* keep each icon with its label */
-  /* BotB's sprite sheet: 16px icons at fixed offsets. */
+  /* Battle type icons, 16px. */
   .sub-icon {
     display: inline-block;
     width: 16px;
     height: 16px;
     margin-right: .4rem;
     vertical-align: -3px;
-    background-image: url("https://battleofthebits.com/styles/spriteshit/1790316470.png");
-    background-repeat: no-repeat;
   }
-  .sub-2hb { background-position: 0 0; }
-  .sub-4hb { background-position: -17px 0; }
-  .sub-ohb { background-position: -85px 0; }
-  .sub-xhb { background-position: -187px 0; }
-  .sub-major { background-position: -153px -974px; }
+  .sub-2hb { background-image: url("icons/battles/2hb.png"); }
+  .sub-4hb { background-image: url("icons/battles/4hb.png"); }
+  .sub-ohb { background-image: url("icons/battles/ohb.png"); }
+  .sub-xhb { background-image: url("icons/battles/xhb.png"); }
+  .sub-major { background-image: url("icons/battles/major.png"); }
   /* Period word on the details line. */
   .state-entry, .state-upcoming, .state-vote { font-weight: bold; }
   .state-entry { color: #15803d; } /* open now */
@@ -270,11 +260,11 @@ body.battle-selected #status { display: none; }
   justify-content: center;
   animation: coin 1.2s ease-out infinite;
 }
-/* BotB's boon icon, cut from the site sprite sheet (icons-boons). */
+/* BotB's boon icon. */
 .boon-icon {
   width: 12px;
   height: 12px;
-  background: url("https://battleofthebits.com/styles/spriteshit/1790316470.png") -221px -974px no-repeat;
+  background: url("icons/battles/boon.png") no-repeat;
   image-rendering: pixelated;
 }
 @keyframes bonk {

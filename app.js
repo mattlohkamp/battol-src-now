@@ -2,12 +2,20 @@ const API_BATTLE = id => `https://battleofthebits.com/api/v1/battle/load/${id}`;
 const APICurrentBattlesURL = "https://battleofthebits.com/api/v1/battle/current";
 const BITPACK_URL = (id, filename) =>
   `https://battleofthebits.com/player/BitPackDonload/${id}/${encodeURIComponent(filename).replace(/%20/g, "+")}`;
-// Icons come from BotB itself: per-format PNGs, and a sprite sheet for the battle subtypes.
+// icons/ has our own copies of BotB's icons, since its sprite sheet moves whenever it changes.
 const SUBTYPE_ICON_CLASS = { Major: "sub-major", OHB: "sub-ohb", "2HB": "sub-2hb", "4HB": "sub-4hb", XHB: "sub-xhb" };
 const subtypeIconHTML = subtype =>
   `<span class="sub-icon ${SUBTYPE_ICON_CLASS[subtype] || "sub-xhb"}" aria-hidden="true"></span>`;
-const formatIconURL = slug => `https://battleofthebits.com/disk/icons/formats/${encodeURIComponent(slug)}.png`;
-const formatIconHTML = slug => `<span class="fmt-icon" style="background-image: url('${formatIconURL(slug)}')" aria-hidden="true"></span>`;
+const formatIconHTML = slug =>
+  `<img class="fmt-icon" src="icons/formats/${encodeURIComponent(slug)}.png" data-format="${escapeHtml(slug)}" alt="">`;
+// A format added to BotB since our copies were made gets its icon from there.
+// (Image errors don't bubble, so this listens on the way down.)
+document.addEventListener("error", ({ target }) => {
+  if (!target.matches?.("img.fmt-icon[data-format]")) return;
+  const slug = target.dataset.format;
+  target.removeAttribute("data-format"); // only try once
+  target.src = `https://battleofthebits.com/disk/icons/formats/${encodeURIComponent(slug)}.png`;
+}, true);
 
 // ?mock: use the sample battles in mock.js instead of the live API, for layout testing.
 const MOCK = new URLSearchParams(location.search).has("mock");
